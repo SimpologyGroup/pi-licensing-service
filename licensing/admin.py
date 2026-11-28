@@ -45,6 +45,41 @@ class CustomerAdmin(admin.ModelAdmin):
     search_fields = ["email", "name", "organisation__org_id", "organisation__name", "provider_customer_id"]
     autocomplete_fields = ["organisation"]
     inlines = [LicenseInline]
+    actions = ["merge"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("organisation")
+
+    @admin.action(description="Merge selected customers (same email)")
+    def merge(self, request, queryset):
+        """Two customers with the same email in different capitals: keep one, move the other's licences to it."""
+        from django.contrib import messages
+        from django.template.response import TemplateResponse
+
+        from . import services
+
+        chosen = list(queryset.select_related("organisation").order_by("created"))
+        if len(chosen) < 2 or len({services.normalise_email(c.email) for c in chosen}) != 1:
+            self.message_user(request, "Select two or more customers with the same email.", messages.ERROR)
+            return None
+        keep_id = request.POST.get("keep")
+        if keep_id:
+            keep = next((c for c in chosen if str(c.pk) == keep_id), None)
+            if keep is None:
+                self.message_user(request, "Choose the customer to keep.", messages.ERROR)
+                return None
+            try:
+                moved = services.merge_customers(keep, chosen)
+            except services.CannotMerge as exc:
+                self.message_user(request, str(exc), messages.ERROR)
+                return None
+            self.message_user(request, f"Merged into {keep}: {moved} licence(s) moved.", messages.SUCCESS)
+            return None
+        rows = [(c, c.licenses.select_related("product", "tier").all()) for c in chosen]
+        return TemplateResponse(request, "admin/licensing/customer/merge.html", {
+            **self.admin_site.each_context(request), "title": "Merge Customers", "rows": rows,
+            "opts": self.model._meta, "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
+        })
 
 
 class CustomerInline(admin.TabularInline):
