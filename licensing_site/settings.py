@@ -122,7 +122,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # (A cloud key store can replace the files later without changing anything else.)
 LICENSE_SIGNING_KEYS_DIR = Path(env("SIGNING_KEYS_DIR", str(BASE_DIR / "keys")))
 LICENSE_SIGNING_KID = env("SIGNING_KID", "")
-LICENSE_GRACE_DAYS = int(env("LICENSE_GRACE_DAYS", "7"))
+LICENSE_GRACE_DAYS = int(env("LICENSE_GRACE_DAYS", "7"))  # only the starting value: set per product in Admin → Products
 LICENSE_CHECK_HOURS = int(env("LICENSE_CHECK_HOURS", "6"))
 FREE_LICENSE_DAYS = int(env("FREE_LICENSE_DAYS", "365"))
 

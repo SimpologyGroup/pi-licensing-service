@@ -13,6 +13,9 @@ class Product(models.Model):
     code = models.SlugField(max_length=40, unique=True)
     name = models.CharField(max_length=100)
     limit_names = models.JSONField(default=list, help_text='Counter names, e.g. ["users", "cashflow_lines"].')
+    grace_days = models.PositiveSmallIntegerField(
+        default=7, help_text="Days a paid licence keeps working after its paid period ends (unpaid renewal, payment "
+                             "delays). Apps get it with the next certificate, within hours.")
     active = models.BooleanField(default=True)
 
     class Meta:

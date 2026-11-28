@@ -175,6 +175,22 @@ class AutoLinkTests(LicensingTestCase):
         r = self.get("account_license", self.safety_key, email="grace@co.za")
         self.assertEqual(r.json()["license"]["plan"], "safety-t2")
 
+    def test_grace_days_set_per_product(self):
+        self.paid_license("grace@co.za", "safety-t2", days_left=-3)
+        self.safety.grace_days = 2
+        self.safety.save()
+        r = self.get("account_license", self.safety_key, email="grace@co.za")
+        self.assertEqual(r.json()["license"]["plan"], "safety-t1")   # 3 days past a 2-day grace: free tier
+        lic = self.paid_license("grace2@co.za", "safety-t2")
+        self.safety.grace_days = 14
+        self.safety.save()
+        cert = services.issue_certificate(License.objects.get(pk=lic.pk))
+        from pi_license import keys as pi_keys
+        from pi_license import verify
+
+        found = verify(cert.token, pi_keys.keys_from_jwks(keystore.jwks()), product="pi-safety")
+        self.assertEqual(found.grace_days, 14)
+
     def test_cancelled_licence_runs_to_period_end(self):
         self.paid_license("bye@co.za", "cashflow-t2", status=License.CANCELED)
         r = self.get("account_license", self.cashflow_key, email="bye@co.za")
