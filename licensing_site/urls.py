@@ -1,11 +1,14 @@
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from licensing import store, views
 
 admin.site.site_header = admin.site.site_title = "PI - Licensing Service"
+admin.site.site_url = "/desk/"  # the Setup screens' "View site" link, shown as Support Desk
 
 urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="support_new", permanent=False)),  # the bare address: support page
     path(".well-known/pi-license-keys", views.public_keys, name="public_keys"),
     path("v1/accounts/licenses", views.account_license, name="account_license"),
     path("v1/free-licenses", views.free_license, name="free_license"),

@@ -324,3 +324,13 @@ class DeskTests(SupportTestCase):
         self.assertEqual((t.status, t.agent, t.source), (Ticket.OPEN, self.agent, Ticket.DESK))
         self.assertEqual(mail.outbox[0].to, ["caller@co.za"])
         self.assertIn("we'll check your import", mail.outbox[0].body)
+
+
+class AddressTests(TestCase):
+    def test_bare_address_opens_the_support_page_and_setup_links_to_the_desk(self):
+        self.assertRedirects(self.client.get("/"), "/support/", fetch_redirect_response=False)
+        boss = get_user_model().objects.create_superuser("boss", "boss@pi.test", "a-long-password-4")
+        self.client.force_login(boss)
+        r = self.client.get("/admin/")
+        self.assertContains(r, '<a href="/desk/">Support Desk</a>')
+        self.assertNotContains(r, "View site")

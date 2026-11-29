@@ -77,7 +77,7 @@ WSGI_APPLICATION = "licensing_site.wsgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],  # admin/base_site.html: "View site" → Support Desk
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
