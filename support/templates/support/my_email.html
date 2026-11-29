@@ -1,0 +1,12 @@
+{% extends "support/base.html" %}
+{% block title %}My Requests{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>My Requests</h1>
+<p class="lead">Enter the email you used for your requests. We'll email you a six-digit code to open them. No password needed.</p>
+<form method="post" class="panel">{% csrf_token %}
+{% include "support/_field.html" with field=form.email %}
+<button class="btn" type="submit">Email Me a Code</button>
+</form>
+</div>
+{% endblock %}

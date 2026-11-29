@@ -123,3 +123,24 @@ is linked to an organisation (`OrgLink`) only after confirming the email of some
 licences; only then are the organisation's licences listed. Uploading a licence's certificate is proof too. The
 website's key needs no proof. Settings: `LICENSE_CODE_MINUTES`, `LICENSE_CODE_TRIES`, `LICENSE_CODES_PER_HOUR`,
 `LICENSE_EMAIL_PROOF_HOURS`; the codes go out with the email settings in `.env`.
+
+## Support desk
+
+One help desk for every PI app, in the `support` app.
+
+- **Customers**: `/support/` is the request form (name, email, company, app, Org ID, subject, message, files). The
+  apps' Help links open it with the app, account, Org ID, name and email filled in. They get an email with a
+  reference (PI-00042) and simply reply to it. `/support/my/` shows their own requests after a six-digit code sent to
+  their email (no password).
+- **Agents**: `/desk/` (sign in with a login that is an Agent: Setup → Support → Agents; a superuser is one
+  automatically). Tickets are Unassigned → Open (an agent has it) → On Hold (with a reason, Setup → Hold Reasons)
+  → Closed (with a resolution). A customer's reply ends "Waiting on customer", and opens a closed ticket again
+  within `SUPPORT_REOPEN_DAYS` (after that it starts a new ticket that follows on). Each ticket shows how long it
+  has been open and how long on hold. Internal notes are never shown or emailed to the customer.
+- **Email**: every email carries `[PI-00042]` in the subject. `manage.py fetch_support_mail` reads the support mailbox
+  (`SUPPORT_IMAP_*`, Xneelo: the mail server on port 993) and files replies on their tickets without the quoted
+  text, with attachments. An email from an agent's address answers the customer (`#note` first: internal note). Any
+  other email starts a new ticket. `start.sh` runs it every `SUPPORT_MAIL_EVERY` seconds when `SUPPORT_IMAP_HOST`
+  is set.
+- Attachments are kept in `media/support/` and handed out only to the ticket's customer or an agent.
+

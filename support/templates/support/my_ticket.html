@@ -1,0 +1,21 @@
+{% extends "support/base.html" %}
+{% block title %}{{ ticket.ref }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'support_my' %}">← My Requests</a></p>
+<h1>{{ ticket.subject }}</h1>
+<p class="lead">{{ ticket.ref }} · opened {{ ticket.created|date:"j M Y H:i" }} · {% if ticket.status == 'closed' %}Closed{% else %}Open{% endif %}</p>
+{% if ticket.status == 'closed' and ticket.resolution %}<div class="panel"><h2>Resolution</h2><div class="body" style="white-space:pre-wrap">{{ ticket.resolution }}</div></div>{% endif %}
+{% for m in thread %}
+<div class="msg {% if m.kind == 'agent' %}agent{% endif %}"><div class="who"><b>{% if m.kind == 'agent' %}{{ m.author }} · {{ company }} Support{% else %}{{ m.author|default:"You" }}{% endif %}</b><span>{{ m.created|date:"j M Y H:i" }}</span></div>
+<div class="body">{{ m.body }}</div>
+{% if m.attachments.all %}<div class="files">{% for a in m.attachments.all %}<a href="{% url 'support_file' a.pk %}">{{ a.name }}</a> ({{ a.size|filesizeformat }}){% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endfor %}
+<form method="post" enctype="multipart/form-data" class="panel narrow">{% csrf_token %}
+<h2>Reply</h2>
+{% if ticket.status == 'closed' %}<p class="help">This request is closed. A reply opens it again{% if ticket.closed_at %} (or starts a new request after a week){% endif %}.</p>{% endif %}
+{% include "support/_field.html" with field=form.body %}
+{% include "support/_field.html" with field=form.files %}
+<button class="btn" type="submit">Send Reply</button>
+</form>
+{% endblock %}

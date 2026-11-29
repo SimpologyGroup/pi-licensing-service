@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}Support{% endblock %} – {{ company }}</title>
+<style>
+:root{--navy:#14324a;--accent:#1f5f8b;--ink:#1c2733;--muted:#5d6b78;--line:#dde3e9;--bg:#f4f6f8;--ok:#1d7a4a;--warn:#9a6700;--bad:#b42318;--soft:#eef3f7}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--navy);color:#fff}
+header .in{max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header a{color:#fff;text-decoration:none;font-weight:600}
+header nav{display:flex;gap:18px;font-size:14px}
+header nav a{font-weight:500;opacity:.9}
+header small{opacity:.75;font-weight:400}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 56px}
+h1{font-size:28px;margin:0 0 6px;color:var(--navy)}
+h2{font-size:19px;margin:0 0 10px;color:var(--navy)}
+.lead{color:var(--muted);margin:0 0 18px;max-width:720px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:16px}
+.narrow{max-width:680px}
+.row{margin-bottom:14px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input[type=text],input[type=email],input[type=password],select,textarea{width:100%;padding:9px 11px;border:1px solid #b9c4ce;border-radius:6px;font:inherit;background:#fff}
+textarea{resize:vertical}
+.check label{display:flex;gap:8px;align-items:center;font-weight:500}
+.help{color:var(--muted);font-size:13px;margin-top:3px}
+.err,.errorlist{color:var(--bad);font-size:13px;margin:3px 0 0;padding:0;list-style:none}
+.btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--navy)}
+.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.btn.small{padding:5px 10px;font-size:13px}
+.msgs{list-style:none;padding:0;margin:0 0 16px}
+.msgs li{padding:10px 14px;border-radius:8px;background:#e7f4ec;color:#14532d;margin-bottom:6px}
+.msgs li.error{background:#fbebeb;color:var(--bad)}
+.tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px}
+.tbl th{background:var(--soft);font-weight:600;color:var(--navy)}
+.tbl tr:last-child td{border-bottom:0}
+.tbl a{text-decoration:none}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.unassigned{background:#fdecc8;color:#7a4b00}.pill.open{background:#dbeafe;color:#1e40af}
+.pill.on_hold{background:#ede9fe;color:#5b21b6}.pill.closed{background:#e5e7eb;color:#374151}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.tabs a{padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--navy);background:#fff;border:1px solid var(--line);font-size:14px}
+.tabs a.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.msg{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.msg.agent{background:#f3f8fc}.msg.note{background:#fffbea;border-color:#f1dfa0}
+.msg .who{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.msg .who b{color:var(--ink)}
+.msg .body{white-space:pre-wrap;word-wrap:break-word}
+.files{margin-top:8px;font-size:13px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.muted{color:var(--muted)}
+.hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
+details summary{cursor:pointer;font-weight:600;color:var(--accent);margin:6px 0}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:24px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header><div class="in">{% block brand %}<a href="{% url 'support_new' %}">{{ company }} <small>Support</small></a>
+<nav><a href="{% url 'support_new' %}">New Request</a><a href="{% url 'support_my' %}">My Requests</a></nav>{% endblock %}</div></header>
+<main>
+{% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer>{{ company }} Support · <a href="mailto:{{ support_email }}">{{ support_email }}</a></footer>
+</body>
+</html>

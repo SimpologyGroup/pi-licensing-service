@@ -1,0 +1,8 @@
+{% autoescape off %}{{ reply_line }}
+
+{{ message.body }}
+
+{{ message.author }}
+{{ company }} Support
+
+Reference {{ ticket.ref }}. Reply to this email to answer.{% if portal %} Your requests: {{ portal }}{% endif %}{% endautoescape %}

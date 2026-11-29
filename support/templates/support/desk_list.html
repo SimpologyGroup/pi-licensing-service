@@ -1,0 +1,22 @@
+{% extends "support/desk_base.html" %}
+{% block title %}Tickets{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<h1>Tickets</h1>
+<form method="get" style="display:flex;gap:8px"><input type="hidden" name="view" value="{{ view }}"><input type="text" name="q" value="{{ q }}" placeholder="Reference, subject, email, company, Org ID" style="width:320px"><button class="btn" type="submit">Search</button></form>
+</div>
+<div class="tabs">{% for key, label in views %}<a href="?view={{ key }}" class="{% if key == view %}on{% endif %}">{{ label }}{% if key == 'unassigned' and counts.unassigned %} ({{ counts.unassigned }}){% endif %}{% if key == 'mine' and counts.mine %} ({{ counts.mine }}){% endif %}</a>{% endfor %}</div>
+{% if tickets %}
+<table class="tbl">
+<thead><tr><th>Reference</th><th>Subject</th><th>Customer</th><th>App</th><th>Agent</th><th>Opened</th><th>Last Change</th><th>Status</th></tr></thead>
+<tbody>{% for t in tickets %}
+<tr><td><a href="{% url 'desk_ticket' t.number %}"><b>{{ t.ref }}</b></a></td>
+<td><a href="{% url 'desk_ticket' t.number %}">{{ t.subject }}</a></td>
+<td>{{ t.name|default:t.email }}{% if t.company %}<br><span class="muted">{{ t.company }}</span>{% endif %}</td>
+<td>{{ t.product.name|default:"–" }}{% if t.org_id %}<br><span class="muted">{{ t.org_id }}</span>{% endif %}</td>
+<td>{{ t.agent.name|default:"–" }}</td>
+<td>{{ t.created|date:"j M H:i" }}</td><td>{{ t.updated|timesince }} ago</td>
+<td><span class="pill {{ t.status }}">{{ t.get_status_display }}</span>{% if t.hold_reason %}<br><span class="muted">{{ t.hold_reason }}</span>{% endif %}</td></tr>
+{% endfor %}</tbody></table>
+{% else %}<div class="panel">No tickets here.</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "support/base.html" %}
+{% block title %}New Support Request{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>New Support Request</h1>
+<p class="lead">Tell us what you need help with. You'll get an email with a reference number, and you can simply reply to it to add anything. Already asked? See <a href="{% url 'support_my' %}">My Requests</a>.</p>
+<form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
+<input type="hidden" name="t" value="{{ stamp }}">
+{% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% include "support/_field.html" with field=form.name %}
+{% include "support/_field.html" with field=form.email %}
+{% include "support/_field.html" with field=form.company %}
+{% include "support/_field.html" with field=form.product %}
+{{ form.account_ref }}
+{% if from_app %}<p class="help">Sent from your app account <b>{{ from_app }}</b>.</p>{% endif %}
+{% include "support/_field.html" with field=form.org_id %}
+{% include "support/_field.html" with field=form.subject %}
+{% include "support/_field.html" with field=form.body %}
+{% include "support/_field.html" with field=form.files %}
+<div class="hp" aria-hidden="true"><label for="id_website">Leave this empty</label>{{ form.website }}</div>
+<button class="btn" type="submit">Send Request</button>
+</form>
+</div>
+{% endblock %}

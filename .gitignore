@@ -17,3 +17,4 @@ dev.sqlite3
 logs/
 backups/
 .DS_Store
+media/

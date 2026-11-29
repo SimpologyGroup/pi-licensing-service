@@ -55,4 +55,12 @@ fi
     exit 1
 }
 .venv/bin/python manage.py collectstatic --noinput -v0
+# Support desk: read the support mailbox every SUPPORT_MAIL_EVERY seconds when SUPPORT_IMAP_HOST is set.
+if .venv/bin/python manage.py shell -v0 -c 'import sys; from django.conf import settings; sys.exit(0 if settings.SUPPORT_IMAP_HOST else 1)' 2>/dev/null; then
+    mkdir -p logs
+    pkill -f "manage.py fetch_support_mail" 2>/dev/null || true
+    EVERY=$(.venv/bin/python manage.py shell -v0 -c 'from django.conf import settings; print(settings.SUPPORT_MAIL_EVERY)')
+    nohup .venv/bin/python manage.py fetch_support_mail --every "$EVERY" >> logs/support-mail.log 2>&1 &
+    echo "Support mailbox is read every $EVERY seconds (logs/support-mail.log)."
+fi
 exec .venv/bin/waitress-serve --listen=127.0.0.1:${PORT:-8002} licensing_site.wsgi:application

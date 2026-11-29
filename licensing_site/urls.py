@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from licensing import store, views
 
@@ -21,5 +21,6 @@ urlpatterns = [
     path("store/thanks/", store.thanks, name="store_thanks"),
     path("store/<slug:tier_code>/", store.buy, name="store_buy"),
     path("webhooks/paddle", store.paddle_webhook, name="paddle_webhook"),
+    path("", include("support.urls")),
     path("admin/", admin.site.urls),
 ]

@@ -9,7 +9,7 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
   No django-tenants: this service has one shared database `pi_licensing`.
 - Port **8002** (Cash Flow 8000, Safety Compliance 8001).
 - Python 3.11+: always `.venv/bin/python manage.py ...`; `./start.sh --install` makes the venv (on macOS in
-  `.venv.nosync`, so iCloud leaves it alone). Tests: `manage.py test licensing` and the package tests
+  `.venv.nosync`, so iCloud leaves it alone). Tests: `manage.py test licensing support` and the package tests
   (`cd package && python -m unittest discover -s tests`); all must pass before a commit.
   `DB_ENGINE=sqlite` runs them without PostgreSQL for a quick check only.
 
@@ -50,6 +50,19 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
 - API keys: only the SHA-256 hash is stored (`AppClient`); app keys are limited to their product. The API is server
   to server; keys never go to a browser.
 - South African English, plain short wording, as in the apps.
+
+## Support desk (`support` app)
+
+- Public `/support/` (request form, prefilled from the apps' Help links: `?app=<product code>&account=&org=&email=&name=`;
+  honeypot + signed time stamp + SUPPORT_REQUESTS_PER_HOUR) and `/support/my/` (own tickets after an emailed code,
+  session 24 h). Agents work on `/desk/` (Agent rows; superusers get one). Rules only in `support/services.py`:
+  Unassigned → Open (assigned) → On Hold (HoldReason required) → Closed (resolution required); every change is a
+  TicketEvent (timing: `hold_seconds`, `total_seconds`). Customer reply: ends a `waits_on_customer` hold, reopens a
+  closed ticket within SUPPORT_REOPEN_DAYS, later starts a new ticket (`previous`).
+- Email: subject `[PI-00042]`, Message-ID `<ticket-N-...@SUPPORT_MAIL_DOMAIN>`, reply line on top.
+  `support/mail_in.py` (`fetch_support_mail`, IMAP UNSEEN, marked read after filing, InboundMail once per
+  Message-ID): ticket's email = customer reply, agent's email = reply to the customer (`#note` = internal), anyone
+  else = new ticket; quoted text cut; auto-replies skipped. Attachments in MEDIA_ROOT, only through `support_file`.
 
 ## GitHub
 

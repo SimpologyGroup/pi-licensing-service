@@ -1,0 +1,10 @@
+{% autoescape off %}{{ reply_line }}
+
+Hello{% if ticket.name %} {{ ticket.name }}{% endif %},
+
+Thank you for contacting {{ company }} Support. Your request has reference {{ ticket.ref }}, and we'll reply as soon as we can.
+
+To add anything, simply reply to this email.{% if portal %} You can also see your requests at {{ portal }}{% endif %}
+
+Your message:
+{{ message.body }}{% endautoescape %}

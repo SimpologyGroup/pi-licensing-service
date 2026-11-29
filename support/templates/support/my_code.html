@@ -1,0 +1,13 @@
+{% extends "support/base.html" %}
+{% block title %}Enter Your Code{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>Enter Your Code</h1>
+<p class="lead">If {{ email }} has support requests, a six-digit code is on its way. It works for 15 minutes.</p>
+<form method="post" class="panel">{% csrf_token %}
+{% include "support/_field.html" with field=form.code %}
+<button class="btn" type="submit">Open My Requests</button>
+<a class="btn ghost" href="{% url 'support_my' %}">Use Another Email</a>
+</form>
+</div>
+{% endblock %}
