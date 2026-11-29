@@ -1,0 +1,12 @@
+{% extends "support/desk_base.html" %}
+{% block title %}New Ticket{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>New Ticket</h1>
+<p class="lead">For a request that came by phone or in person. The customer gets the first message by email, with the reference.</p>
+<form method="post" class="panel">{% csrf_token %}
+{% for field in form %}{% include "support/_field.html" %}{% endfor %}
+<button class="btn" type="submit">Open Ticket</button>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "support/base.html" %}
+{% block title %}Request Sent{% endblock %}
+{% block content %}
+<div class="narrow panel">
+<h1>Request Sent</h1>
+<p>Thank you. {% if ref %}Your reference is <b>{{ ref }}</b>. {% endif %}We've emailed you a copy. Reply to that email to add anything, and we'll answer the same way.</p>
+<p><a href="{% url 'support_my' %}">See My Requests</a> · <a href="{% url 'support_new' %}">New Request</a></p>
+</div>
+{% endblock %}

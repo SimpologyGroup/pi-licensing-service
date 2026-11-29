@@ -1,0 +1,10 @@
+{% autoescape off %}{{ reply_line }}
+
+Hello{% if ticket.name %} {{ ticket.name }}{% endif %},
+
+We have closed your request {{ ticket.ref }}: {{ ticket.subject }}
+
+Resolution:
+{{ ticket.resolution }}
+
+If something is still not right, reply to this email within {{ reopen_days|default:"7" }} days and the request opens again.{% endautoescape %}

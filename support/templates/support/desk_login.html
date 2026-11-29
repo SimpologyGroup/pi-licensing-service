@@ -1,0 +1,15 @@
+{% extends "support/base.html" %}
+{% block title %}Support Desk Sign In{% endblock %}
+{% block brand %}<a href="{% url 'desk' %}">{{ company }} <small>Support Desk</small></a>{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:420px">
+<h1>Support Desk</h1>
+<form method="post" class="panel">{% csrf_token %}
+{% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% include "support/_field.html" with field=form.username %}
+{% include "support/_field.html" with field=form.password %}
+<input type="hidden" name="next" value="{{ next }}">
+<button class="btn" type="submit">Sign In</button>
+</form>
+</div>
+{% endblock %}

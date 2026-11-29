@@ -1,0 +1,5 @@
+{% extends "support/base.html" %}
+{% block brand %}<a href="{% url 'desk' %}">{{ company }} <small>Support Desk</small></a>
+<nav><a href="{% url 'desk' %}">Tickets</a><a href="{% url 'desk_new' %}">New Ticket</a><a href="/admin/support/">Setup</a>
+{% if agent %}<span><small>{{ agent.name }}</small></span>{% endif %}
+<form method="post" action="{% url 'desk_logout' %}" style="display:inline">{% csrf_token %}<button style="background:none;border:0;color:#fff;font:inherit;cursor:pointer;opacity:.9;padding:0">Sign Out</button></form></nav>{% endblock %}

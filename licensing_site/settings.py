@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "licensing",
+    "support",
 ]
 
 MIDDLEWARE = [
@@ -151,6 +152,28 @@ else:
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", STORE_SUPPORT_EMAIL)
 
 # Email codes: an app administrator proves a licence email with a code before its licences are listed or used.
+# Support desk (support app). Emails go out from SUPPORT_FROM_EMAIL with replies to SUPPORT_EMAIL, the mailbox
+# that SUPPORT_IMAP_* reads (same login as EMAIL_HOST_USER by default). SUPPORT_PUBLIC_URL is the address customers
+# and agents open (https://...), used for links in emails.
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", STORE_SUPPORT_EMAIL)
+SUPPORT_FROM_EMAIL = env("SUPPORT_FROM_EMAIL", f"{STORE_COMPANY} Support <{SUPPORT_EMAIL}>")
+SUPPORT_PUBLIC_URL = env("SUPPORT_PUBLIC_URL", "")
+SUPPORT_REF_PREFIX = env("SUPPORT_REF_PREFIX", "PI")
+SUPPORT_MAIL_DOMAIN = env("SUPPORT_MAIL_DOMAIN", SUPPORT_EMAIL.split("@")[-1])
+SUPPORT_REOPEN_DAYS = int(env("SUPPORT_REOPEN_DAYS", "7"))
+SUPPORT_MAX_FILE_MB = int(env("SUPPORT_MAX_FILE_MB", "10"))
+SUPPORT_REQUESTS_PER_HOUR = int(env("SUPPORT_REQUESTS_PER_HOUR", "5"))  # new tickets per email or IP from the page
+SUPPORT_IMAP_HOST = env("SUPPORT_IMAP_HOST", "")
+SUPPORT_IMAP_PORT = int(env("SUPPORT_IMAP_PORT", "993"))
+SUPPORT_IMAP_USER = env("SUPPORT_IMAP_USER", env("EMAIL_HOST_USER", ""))
+SUPPORT_IMAP_PASSWORD = env("SUPPORT_IMAP_PASSWORD", env("EMAIL_HOST_PASSWORD", ""))
+SUPPORT_IMAP_FOLDER = env("SUPPORT_IMAP_FOLDER", "INBOX")
+SUPPORT_MAIL_EVERY = int(env("SUPPORT_MAIL_EVERY", "120"))  # seconds between mailbox checks (start.sh)
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))  # support attachments; never served directly
+DATA_UPLOAD_MAX_MEMORY_SIZE = 30 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+LOGIN_URL = "desk_login"
+
 LICENSE_CODE_MINUTES = int(env("LICENSE_CODE_MINUTES", "15"))
 LICENSE_CODE_TRIES = int(env("LICENSE_CODE_TRIES", "5"))  # wrong codes before a code is void
 LICENSE_CODES_PER_HOUR = int(env("LICENSE_CODES_PER_HOUR", "5"))  # per email

@@ -1,0 +1,68 @@
+{% extends "support/desk_base.html" %}
+{% block title %}{{ ticket.ref }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'desk' %}">← Tickets</a></p>
+<h1>{{ ticket.ref }} · {{ ticket.subject }}</h1>
+<p class="lead"><span class="pill {{ ticket.status }}">{{ ticket.get_status_display }}</span>
+{% if ticket.hold_reason %} {{ ticket.hold_reason }}{% if ticket.hold_note %}: {{ ticket.hold_note }}{% endif %}{% endif %}
+· {{ ticket.agent.name|default:"Nobody has it yet" }}</p>
+<div class="grid">
+<div>
+{% if ticket.status == 'closed' %}<div class="panel"><h2>Resolution</h2><div style="white-space:pre-wrap">{{ ticket.resolution }}</div></div>{% endif %}
+{% for m in thread %}
+<div class="msg {{ m.kind }}"><div class="who"><b>{% if m.kind == 'customer' %}{{ m.author|default:ticket.email }}{% else %}{{ m.author }}{% if m.kind == 'note' %} · internal note{% endif %}{% endif %}</b>
+<span>{{ m.created|date:"j M Y H:i" }} · {{ m.get_via_display }}</span></div>
+<div class="body">{{ m.body }}</div>
+{% if m.attachments.all %}<div class="files">{% for a in m.attachments.all %}<a href="{% url 'support_file' a.pk %}">{{ a.name }}</a> ({{ a.size|filesizeformat }}){% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endfor %}
+<form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}<input type="hidden" name="action" value="reply">
+<h2>Reply</h2>
+{% include "support/_field.html" with field=reply.body %}
+{% include "support/_field.html" with field=reply.internal %}
+{% include "support/_field.html" with field=reply.files %}
+<button class="btn" type="submit">Send</button>
+</form>
+</div>
+<div>
+<div class="panel">
+<h2>Status</h2>
+{% if ticket.status == 'unassigned' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="take"><button class="btn" type="submit">Take It</button></form>{% endif %}
+{% if ticket.status == 'open' or ticket.status == 'unassigned' %}
+<details{% if hold.errors %} open{% endif %}><summary>Put on Hold</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="hold">
+{% include "support/_field.html" with field=hold.reason %}{% include "support/_field.html" with field=hold.note %}
+<button class="btn small" type="submit">Put on Hold</button></form></details>
+{% endif %}
+{% if ticket.status == 'on_hold' %}<form method="post" style="margin-bottom:8px">{% csrf_token %}<input type="hidden" name="action" value="resume"><button class="btn" type="submit">Take Off Hold</button></form>{% endif %}
+{% if ticket.status != 'closed' %}
+<details{% if close.errors %} open{% endif %}><summary>Close</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="close">
+{% include "support/_field.html" with field=close.resolution %}{% include "support/_field.html" with field=close.tell_customer %}
+<button class="btn small" type="submit">Close Ticket</button></form></details>
+{% else %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn ghost" type="submit">Open Again</button></form>
+{% endif %}
+<details><summary>Assign</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="assign">
+{% include "support/_field.html" with field=assign.agent %}<button class="btn small" type="submit">Assign</button></form></details>
+</div>
+<div class="panel"><h2>Time</h2>
+<dl class="kv"><dt>Opened</dt><dd>{{ ticket.created|date:"j M Y H:i" }}</dd>
+{% if ticket.closed_at %}<dt>Closed</dt><dd>{{ ticket.closed_at|date:"j M Y H:i" }}</dd>{% endif %}
+<dt>{% if ticket.status == 'closed' %}Took{% else %}Open for{% endif %}</dt><dd>{{ total }}</dd>
+<dt>On hold</dt><dd>{{ on_hold }}</dd></dl></div>
+<div class="panel"><h2>Customer</h2>
+<dl class="kv"><dt>Name</dt><dd>{{ ticket.name|default:"–" }}</dd><dt>Email</dt><dd><a href="mailto:{{ ticket.email }}">{{ ticket.email }}</a></dd>
+<dt>Company</dt><dd>{{ ticket.company|default:"–" }}</dd><dt>App</dt><dd>{{ ticket.product.name|default:"–" }}</dd>
+<dt>Account</dt><dd>{{ ticket.account_ref|default:"–" }}</dd><dt>Org ID</dt><dd>{{ ticket.org_id|default:"–" }}</dd>
+{% if ticket.customer.organisation %}<dt>Organisation</dt><dd>{{ ticket.customer.organisation.org_id }} {{ ticket.customer.organisation.name }}</dd>{% endif %}
+<dt>Came in</dt><dd>{{ ticket.get_source_display }}</dd>
+{% if ticket.previous %}<dt>Follows</dt><dd><a href="{% url 'desk_ticket' ticket.previous.number %}">{{ ticket.previous.ref }}</a></dd>{% endif %}</dl>
+{% if licences %}<h2 style="margin-top:14px">Licences</h2>{% for l in licences %}<div style="font-size:14px">{{ l.product.name }}: {{ l.tier.name }} ({{ l.get_status_display }})</div>{% endfor %}{% endif %}
+{% if others %}<h2 style="margin-top:14px">Other Tickets</h2>{% for o in others %}<div style="font-size:14px"><a href="{% url 'desk_ticket' o.number %}">{{ o.ref }}</a> {{ o.subject|truncatechars:40 }} <span class="muted">{{ o.get_status_display }}</span></div>{% endfor %}{% endif %}
+</div>
+<div class="panel"><h2>History</h2>{% for e in events %}<div style="font-size:13px"><span class="muted">{{ e.at|date:"j M H:i" }}</span> {{ e.text|default:e.get_kind_display }}{% if e.to_label and e.text != 'Ticket opened' %} → {{ e.to_label }}{% endif %} <span class="muted">({{ e.by }})</span></div>{% endfor %}</div>
+</div>
+</div>
+{% endblock %}
