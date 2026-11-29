@@ -6,7 +6,7 @@
 <table style="border-collapse:collapse;margin:8px 0 16px">
 <tr><td style="padding:4px 16px 4px 0;color:#5d6b78">Your Licence</td><td><b>{{ license.lid }}</b></td></tr>
 {% if customer.org_id %}<tr><td style="padding:4px 16px 4px 0;color:#5d6b78">Organisation</td><td>{{ customer.org_name }} ({{ customer.org_id }})</td></tr>{% endif %}
-<tr><td style="padding:4px 16px 4px 0;color:#5d6b78">Paid Until</td><td>{{ license.period_end|date:"j F Y" }}, renewed yearly until you cancel</td></tr>
+<tr><td style="padding:4px 16px 4px 0;color:#5d6b78">Paid Until</td><td>{{ license.period_end|date:"j F Y" }}, renewed {% if license.interval == "month" %}monthly{% else %}yearly{% endif %} until you cancel</td></tr>
 </table>
 <p><b>To start using it:</b></p>
 <ol><li>Sign in to the app as an administrator.</li>

@@ -53,9 +53,18 @@ class StoreTests(TestCase):
     def test_store_lists_plans_from_the_tiers(self):
         page = self.client.get(reverse("store")).content.decode()
         self.assertIn("Safety Compliance Insight", page)
-        self.assertIn("US$198", page)
+        self.assertIn("US$148", page)
+        self.assertIn("or US$15 a month", page)
         self.assertIn("Clients, business units and sites", page)
-        self.assertIn(reverse("store_buy", args=["safety-t2"]), page)
+        self.assertIn("Everything in Starter, plus", page)
+        self.assertIn("Print Changes", page)
+        self.assertIn(reverse("store_buy", args=["safety-t2"]) + "?period=year", page)
+        monthly = self.client.get(reverse("store") + "?period=month").content.decode()
+        self.assertIn("US$15 <small>/ month</small>", monthly)
+        self.assertNotIn(reverse("store_buy", args=["safety-t2"]) + "?period=month", monthly)  # no monthly price id
+        Tier.objects.filter(pk=self.t2.pk).update(provider_price_id_month="pri_t2_m")
+        monthly = self.client.get(reverse("store") + "?period=month").content.decode()
+        self.assertIn(reverse("store_buy", args=["safety-t2"]) + "?period=month", monthly)
         self.assertIn("Coming Soon", page)  # Cash Flow tiers have no Paddle price yet
 
     @override_settings(PADDLE_CLIENT_TOKEN="")
@@ -180,6 +189,15 @@ class StoreTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(License.objects.exists())
         self.assertIn("not linked to a tier", WebhookEvent.objects.get().result)
+
+    def test_monthly_price_makes_monthly_licence(self):
+        Tier.objects.filter(pk=self.t2.pk).update(provider_price_id_month="pri_t2_m")
+        self.post(sub_event("evt_m1", price="pri_t2_m", end="2026-12-27T10:00:00Z"))
+        lic = License.objects.get(provider_subscription_id="sub_01")
+        self.assertEqual((lic.tier, lic.interval), (self.t2, "month"))
+        self.post(sub_event("evt_m2", kind="subscription.updated", price="pri_t2", occurred="2026-11-28T10:00:00Z"))
+        lic.refresh_from_db()
+        self.assertEqual(lic.interval, "year")  # switched to yearly billing
 
     def test_subscription_without_email_waits_for_customer_event(self):
         r = self.post(sub_event("evt_1", custom={}, customer_id="ctm_9"))

@@ -214,7 +214,7 @@ def issue_certificate(license_: License, now=None) -> Certificate:
         features=tier.features,
         subscription={
             "status": license_.status,
-            "interval": tier.interval,
+            "interval": license_.interval,
             "provider": license_.provider or "free",
             "id": license_.provider_subscription_id,
             "price_usd": str(tier.price_usd),
@@ -252,9 +252,33 @@ def current_certificate(license_: License, now=None) -> Certificate:
         and latest.expires_at == license_.period_end
         and latest.kid == kid
         and latest.account_ref == (f"{installation}:{account}" if account else "")
+        and _same_terms(latest, license_)
     ):
         return latest
     return issue_certificate(license_, now)
+
+
+def _terms(license_: License) -> dict:
+    tier = license_.tier
+    return {"limits": tier.limits, "features": list(tier.features or []),
+            "grace_days": 0 if tier.is_free else license_.product.grace_days,
+            "interval": license_.interval}
+
+
+def _same_terms(certificate: Certificate, license_: License) -> bool:
+    """The certificate still carries the tier's limits, features and grace days (all can change in the admin)."""
+    import base64
+    import json
+
+    try:
+        part = certificate.token.split(".")[1]
+        payload = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+    except Exception:
+        return False
+    terms = _terms(license_)
+    return (payload.get("limits") == terms["limits"] and payload.get("features", []) == terms["features"]
+            and payload.get("grace_days", 0) == terms["grace_days"]
+            and (payload.get("subscription") or {}).get("interval") == terms["interval"])
 
 
 @transaction.atomic
@@ -286,6 +310,8 @@ def summary(license_: License, app_client=None, account_ref: str = "") -> dict:
         "status": license_.status,
         "status_label": license_.get_status_display(),
         "limits": tier.limits,
+        "features": tier.features,
+        "interval": license_.interval,
         "period_start": license_.period_start.isoformat(),
         "period_end": license_.period_end.isoformat(),
         "account": relation(license_, app_client, account_ref),
@@ -305,6 +331,7 @@ def describe(license_: License, now=None) -> dict:
         "status": license_.status,
         "limits": tier.limits,
         "features": tier.features,
+        "interval": license_.interval,
         "email": license_.customer.email,
         "org": license_.customer.org_name,
         "org_id": license_.customer.org_id,

@@ -29,8 +29,13 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
   so it is unique across products and never reused; `save()` refuses a change and `delete()` refuses always (admin
   too; Customer FK is PROTECT). Customers belong to one organisation; certificates carry `org` (name) and `org_id`
   (optional claim). Manual licences in the admin pick a Customer (autocomplete), never type an email.
-- Products and tiers are data (`Product`, `Tier`), never code. The agreed tiers are in `licensing/catalogue.py`,
-  loaded by migration 0002; later changes are made in the admin or by a new data migration.
+- Products and tiers are data (`Product`, `Tier`), never code. The agreed tiers (Free, Starter, Professional,
+  Enterprise; codes `<app>-t1..t4` never change) are in `licensing/catalogue.py`, loaded by migrations 0002 and 0010;
+  later changes are made in the admin or by a new data migration. `Tier.features` lists every feature the tier
+  includes (each tier has the lower tiers' too); the apps check them, the store shows what each adds
+  (`store.FEATURE_LABELS`, `FREE_INCLUDES`). Each tier has a yearly (`price_usd`, `provider_price_id`) and a monthly
+  price (`price_month_usd`, `provider_price_id_month`); `License.interval` records which was bought.
+  `current_certificate` issues a new certificate when the tier's limits, features or grace days change.
 - Limits are a plain name → number map (`null` = unlimited). Safety Compliance counts clients + business units +
   sites together as `org_units`.
 - Licence rules live in `licensing/services.py`: a paid licence counts while active, payment overdue or cancelled

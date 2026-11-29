@@ -25,6 +25,15 @@ h2{font-size:22px;margin:40px 0 4px;color:var(--navy)}
 .limits{list-style:none;padding:0;margin:16px 0 20px;flex:1}
 .limits li{padding:7px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
 .limits b{white-space:nowrap}
+.limits{flex:0}
+.alt{margin:4px 0 0;color:var(--muted);font-size:13px}
+.adds-head{margin:0 0 6px;font-weight:600;font-size:14px}
+.adds{margin:0 0 20px;padding-left:18px;flex:1;font-size:14px;line-height:1.45}
+.adds li{margin:3px 0}
+.period{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:6px 0 4px}
+.period a{padding:7px 16px;text-decoration:none;color:var(--navy);background:#fff}
+.period a.on{background:var(--navy);color:#fff}
+.period small{opacity:.8}
 .btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;text-decoration:none;text-align:center;cursor:pointer}
 .btn:hover{background:var(--navy)}
 .btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
@@ -47,7 +56,7 @@ a{color:var(--accent)}
 <body>
 <header><div class="in"><a href="{% url 'store' %}">{{ company }} <small>Store</small></a><a href="mailto:{{ support }}"><small>{{ support }}</small></a></div></header>
 <main>{% block content %}{% endblock %}</main>
-<footer>Prices in US dollars, billed yearly. Payments are handled by Paddle, our reseller, who also issues the invoice.<br>
+<footer>Prices in US dollars, billed monthly or yearly. Payments are handled by Paddle, our reseller, who also issues the invoice.<br>
 Questions? <a href="mailto:{{ support }}">{{ support }}</a></footer>
 {% block scripts %}{% endblock %}
 </body>

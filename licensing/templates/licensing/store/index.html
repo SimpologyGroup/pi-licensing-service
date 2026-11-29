@@ -2,8 +2,9 @@
 {% block title %}Plans and Pricing{% endblock %}
 {% block content %}
 <h1>Plans and Pricing</h1>
-<p class="lead">Every account starts on the free tier. Subscribe when you need more room; your data stays as it is when you
-move between tiers.</p>
+<p class="lead">Every account starts on the free tier. Each plan has everything in the one before it, plus more room and
+more features. Pay monthly, or yearly and get two months free.</p>
+<p class="period"><a href="?period=month" class="{% if period == 'month' %}on{% endif %}">Monthly</a><a href="?period=year" class="{% if period == 'year' %}on{% endif %}">Yearly <small>2 months free</small></a></p>
 {% if not open %}<p class="note"><b>Online payments are coming soon.</b> To subscribe now, email <a href="mailto:{{ support }}">{{ support }}</a>.</p>{% endif %}
 {% for p in products %}
 <h2 id="{{ p.product.code }}">{{ p.product.name }}</h2>
@@ -11,10 +12,13 @@ move between tiers.</p>
 {% for x in p.plans %}
   <div class="card{% if x.tier.is_free %} free{% endif %}">
     <h3>{{ x.tier.name }}</h3>
-    <p class="price">{% if x.tier.is_free %}Free{% else %}US${{ x.price }} <small>/ year</small>{% endif %}</p>
+    <p class="price">{% if x.tier.is_free %}Free{% else %}US${{ x.price }} <small>/ {{ period }}</small>{% endif %}</p>
+    {% if not x.tier.is_free %}<p class="alt">{% if period == "month" %}or US${{ x.price_year }} a year{% else %}or US${{ x.price_month }} a month{% endif %}</p>{% endif %}
     <ul class="limits">{% for l in x.limits %}<li><span>{{ l.label }}</span><b>{{ l.value }}</b></li>{% endfor %}</ul>
+    {% if x.includes %}<p class="adds-head">Includes</p><ul class="adds">{% for f in x.includes %}<li>{{ f }}</li>{% endfor %}</ul>
+    {% elif x.before %}<p class="adds-head">Everything in {{ x.before.name }}, plus</p><ul class="adds">{% for f in x.adds %}<li>{{ f }}</li>{% empty %}<li>More room</li>{% endfor %}</ul>{% endif %}
     {% if x.tier.is_free %}<span class="note">Comes with every new account. No card needed.</span>
-    {% elif x.can_buy %}<a class="btn" href="{% url 'store_buy' x.tier.code %}">Subscribe</a>
+    {% elif x.can_buy %}<a class="btn" href="{% url 'store_buy' x.tier.code %}?period={{ period }}">Subscribe</a>
     {% else %}<span class="btn off">Coming Soon</span>{% endif %}
   </div>
 {% endfor %}
@@ -27,6 +31,8 @@ move between tiers.</p>
   <li>We email your licence to the address you gave, within a few minutes.</li>
   <li>In the app, an administrator opens <b>Subscription</b>, clicks <b>Find Licences</b> and chooses <b>Use This Licence</b>.</li>
 </ol>
-<p class="note">One licence is for one account. The subscription renews every year until you cancel it; after a
-cancellation it runs to the end of the paid year and the account then moves back to the free tier.</p>
+<p class="note">One licence is for one account. The subscription renews every month or year until you cancel it; after a
+cancellation it runs to the end of the paid period and the account then moves back to the free tier. An account with more
+than its plan allows becomes read-only (you can still view, export and download everything; nothing is deleted) until it
+is back within the limits or has a bigger plan.</p>
 {% endblock %}

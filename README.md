@@ -80,20 +80,24 @@ cd package && ../.venv/bin/python -m unittest discover -s tests   # tests the in
 
 ## Store and Paddle payments
 
-`/store/` lists every active product's tiers with their prices and limits. Paid tiers get a **Subscribe** button
-once the store has a Paddle client-side token and the tier has a Paddle price id; otherwise they show "Coming Soon".
+`/store/` lists every active product's tiers (Free, Starter, Professional, Enterprise) with their limits, the
+features each adds to the one before ("Everything in Starter, plus …") and a Monthly / Yearly switch (yearly costs 10
+months). A paid tier gets a **Subscribe** button for a period once the store has a Paddle client-side token and the
+tier has a Paddle price id for that period; otherwise it shows "Coming Soon".
 The buyer types email, name and organisation (or an Org ID), then pays in Paddle's checkout. Paddle tells this
 service at `/webhooks/paddle`, which makes the licence (the customer joins the given organisation or a new one) and
 emails the licence id with the steps to use it (app → Subscription → Find Licences → type the emailed code → Use
 This Licence).
 Upgrades, renewals, overdue payments and cancellations update the same licence; a cancelled one runs to the end of
-the paid year (plus the grace days, set per app in Admin → Products → Grace days, 7 to start with), then the
-account is back on the free tier.
+the paid month or year (plus the grace days, set per app in Admin → Products → Grace days, 7 to start with), then
+the account is back on the free tier. An account over its tier's limits is read-only in the app until it is back
+within them or has a bigger plan.
 
 To switch it on (sandbox first, at sandbox-vendors.paddle.com):
 
-1. In Paddle, make a product per app and a yearly USD price per paid tier. Copy each price id (`pri_...`) into the
-   tier's **Provider price id** in the admin (Products → the product → its tiers).
+1. In Paddle, make a product per app and, per paid tier, a yearly and a monthly USD price. Copy each price id
+   (`pri_...`) into the tier's **Yearly price id** and **Monthly price id** in the admin (Products → the product →
+   its tiers).
 2. Developer Tools → Authentication: make a **client-side token** → `PADDLE_CLIENT_TOKEN` in `.env`.
 3. Developer Tools → Notifications: new destination `https://<this service>/webhooks/paddle` with the
    `subscription.*` and `customer.created`/`customer.updated` events; copy its secret key →

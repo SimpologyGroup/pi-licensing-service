@@ -1,8 +1,9 @@
 """The public store: plans per product, a short details form, then Paddle's checkout, and the Paddle webhook.
 
-Plans, prices and limits come from the Product and Tier tables (data, never code). A tier can be bought once it
-has a Paddle price id (`provider_price_id`) and the store has a Paddle client-side token; otherwise it shows
-"Coming soon".
+Plans, prices, limits and features come from the Product and Tier tables (data, never code). Each tier has a yearly
+and a monthly price; it can be bought for a period once that price has a Paddle price id (`provider_price_id`,
+`provider_price_id_month`) and the store has a Paddle client-side token; otherwise it shows "Coming soon". Each plan
+lists what it adds to the one before ("Everything in Starter, plus ...").
 """
 
 import json
@@ -27,15 +28,74 @@ LIMIT_LABELS = {
     "resources": "People, vehicles and tools",
     "users": "Users",
     "cashflow_lines": "Cash flow lines",
+    "safety_file_indexes": "Safety file indexes",
 }
+
+# What every tier has (the Free card lists it), and how each feature name in Tier.features is shown, per product.
+FREE_INCLUDES = {
+    "pi-safety": [
+        "Requirements at client, business unit and site level",
+        "Evidence documents with versions, issue and expiry dates",
+        "Status at a glance: Valid, Expiring Soon, Expired, Missing",
+        "Dashboard and Clients and Sites overview",
+        "Company-wide documents (letter of good standing, B-BBEE and so on)",
+        "Expiry reminder emails",
+        "Key contacts and subcontractors",
+        "Safety file PDF for one safety file index",
+        "Two-factor sign-in, restricted personal data controls, change log and security log",
+        "User Guide and FAQ",
+    ],
+    "pi-cashflow": [
+        "Cash-flow forecast with events and categories",
+        "Scenarios",
+        "Archiving lines",
+        "Two-factor sign-in and security log",
+    ],
+}
+FEATURE_LABELS = {
+    "pi-safety": {
+        "safety_file_reports": "Generated reports in safety files (workers list, equipment list, contacts, "
+                               "subcontractors, expiry matrix)",
+        "reports": "Reports page: Upcoming Expiries and Compliance Status, with PDF and Excel export",
+        "import_export": "Import from Excel, and export of all the account's data",
+        "print_changes": "Print Changes: only the changed sections of a safety file, for updating paper files",
+        "scheduled_reports": "Scheduled report emails (weekly or monthly)",
+        "custom_notifications": "Custom notification types: choose which documents, when, and who gets the emails",
+        "custom_fields": "Custom fields per resource category",
+    },
+    "pi-cashflow": {
+        "import_export": "Import and export to Excel",
+        "salary_lines": "Salary lines, visible only to chosen people",
+        "change_history": "Change history on every line",
+    },
+    "*": {
+        "multi_account": "Several accounts under one organisation, with one Org ID across all Performance Insight "
+                         "applications",
+        "priority_support": "Priority support",
+    },
+}
+PERIODS = {"year": "yearly", "month": "monthly"}
+
+
+def feature_label(product: Product, name: str) -> str:
+    return (FEATURE_LABELS.get(product.code, {}).get(name) or FEATURE_LABELS["*"].get(name)
+            or name.replace("_", " ").capitalize())
+
+
+def period_of(request) -> str:
+    return "month" if request.GET.get("period") == "month" else "year"
+
+
+def price_id(tier: Tier, period: str) -> str:
+    return tier.provider_price_id_month if period == "month" else tier.provider_price_id
 
 
 def store_open() -> bool:
     return bool(settings.PADDLE_CLIENT_TOKEN)
 
 
-def can_buy(tier: Tier) -> bool:
-    return store_open() and tier.active and not tier.is_free and bool(tier.provider_price_id)
+def can_buy(tier: Tier, period: str = "year") -> bool:
+    return store_open() and tier.active and not tier.is_free and bool(price_id(tier, period))
 
 
 def limit_rows(product: Product, tier: Tier) -> list:
@@ -47,9 +107,19 @@ def limit_rows(product: Product, tier: Tier) -> list:
     return rows
 
 
-def plan(tier: Tier) -> dict:
-    return {"tier": tier, "limits": limit_rows(tier.product, tier), "can_buy": can_buy(tier),
-            "price": f"{tier.price_usd:,.0f}".replace(",", " ")}
+def _money(value) -> str:
+    return f"{value:,.0f}".replace(",", " ")
+
+
+def plan(tier: Tier, period: str = "year", before: Tier = None) -> dict:
+    """A tier as the store shows it: limits, prices, and the features it adds to the tier before it."""
+    had = set((before.features or []) if before else [])
+    adds = [feature_label(tier.product, f) for f in (tier.features or []) if f not in had]
+    return {"tier": tier, "limits": limit_rows(tier.product, tier), "can_buy": can_buy(tier, period),
+            "price": _money(tier.price_month_usd if period == "month" else tier.price_usd),
+            "price_year": _money(tier.price_usd), "price_month": _money(tier.price_month_usd),
+            "before": before, "adds": adds,
+            "includes": FREE_INCLUDES.get(tier.product.code, []) if tier.is_free else []}
 
 
 def _base(request, **extra):
@@ -58,12 +128,16 @@ def _base(request, **extra):
 
 
 def index(request):
+    period = period_of(request)
     products = []
     for product in Product.objects.filter(active=True).order_by("name"):
-        tiers = [plan(t) for t in product.tiers.filter(active=True).order_by("order")]
+        tiers, before = [], None
+        for t in product.tiers.filter(active=True).order_by("order"):
+            tiers.append(plan(t, period, before))
+            before = t
         if tiers:
             products.append({"product": product, "plans": tiers})
-    return render(request, "licensing/store/index.html", _base(request, products=products))
+    return render(request, "licensing/store/index.html", _base(request, products=products, period=period))
 
 
 class DetailsForm(forms.Form):
@@ -94,21 +168,22 @@ def buy(request, tier_code):
     tier = Tier.objects.select_related("product").filter(code=tier_code, active=True, is_free=False).first()
     if tier is None or not tier.product.active:
         raise Http404("No such plan.")
+    period = period_of(request)
     form = DetailsForm(request.POST or None)
     checkout = None
-    if request.method == "POST" and form.is_valid() and can_buy(tier):
+    if request.method == "POST" and form.is_valid() and can_buy(tier, period):
         data = form.cleaned_data
         checkout = {
             "environment": settings.PADDLE_ENV,
             "token": settings.PADDLE_CLIENT_TOKEN,
-            "items": [{"priceId": tier.provider_price_id, "quantity": 1}],
+            "items": [{"priceId": price_id(tier, period), "quantity": 1}],
             "customer": {"email": data["email"]},
             "customData": {"email": data["email"], "name": data["name"], "org": data["org"],
-                           "org_id": data["org_id"], "tier": tier.code},
+                           "org_id": data["org_id"], "tier": tier.code, "period": period},
             "successUrl": request.build_absolute_uri(reverse("store_thanks")) + f"?plan={tier.code}",
         }
     return render(request, "licensing/store/buy.html", _base(
-        request, plan=plan(tier), product=tier.product, form=form, checkout=checkout))
+        request, plan=plan(tier, period), product=tier.product, form=form, checkout=checkout, period=period))
 
 
 def thanks(request):
