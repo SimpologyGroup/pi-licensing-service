@@ -35,11 +35,18 @@ class Tier(models.Model):
     name = models.CharField(max_length=100)
     order = models.PositiveSmallIntegerField(default=1)
     limits = models.JSONField(default=dict, help_text="Counter name to maximum; null means unlimited.")
-    features = models.JSONField(default=list, blank=True)
-    price_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    interval = models.CharField(max_length=10, choices=INTERVALS, default=YEAR)
+    features = models.JSONField(default=list, blank=True, help_text=(
+        "Feature names this tier includes, the lower tiers' too (e.g. [\"reports\", \"print_changes\"]). The apps "
+        "check them; the store lists what each tier adds (labels in store.FEATURE_LABELS)."))
+    price_usd = models.DecimalField("yearly price (USD)", max_digits=10, decimal_places=2, default=0)
+    price_month_usd = models.DecimalField("monthly price (USD)", max_digits=10, decimal_places=2, default=0)
+    interval = models.CharField(max_length=10, choices=INTERVALS, default=YEAR,
+                                help_text="Not used any more: each tier has a yearly and a monthly price.")
     is_free = models.BooleanField(default=False, help_text="Issued on sign-up without payment.")
-    provider_price_id = models.CharField(max_length=100, blank=True, help_text="The payment provider's price id.")
+    provider_price_id = models.CharField("yearly price id", max_length=100, blank=True,
+                                         help_text="The payment provider's id for the yearly price.")
+    provider_price_id_month = models.CharField("monthly price id", max_length=100, blank=True,
+                                               help_text="The payment provider's id for the monthly price.")
     active = models.BooleanField(default=True)
 
     class Meta:
@@ -154,6 +161,8 @@ class License(models.Model):
     period_end = models.DateTimeField()
     provider = models.CharField(max_length=20, blank=True, help_text="Empty for free licences.")
     provider_subscription_id = models.CharField(max_length=100, blank=True)
+    interval = models.CharField(max_length=10, choices=Tier.INTERVALS, default=Tier.YEAR,
+                                help_text="Billed yearly or monthly.")
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 

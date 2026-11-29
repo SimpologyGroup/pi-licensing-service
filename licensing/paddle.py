@@ -114,12 +114,18 @@ def _customer(data: dict) -> str:
 
 
 def _tier_for(data: dict):
+    """The tier and billing period (year or month) of the subscription's price."""
+    from django.db.models import Q
+
     for item in data.get("items") or []:
         price_id = (item.get("price") or {}).get("id") or item.get("price_id")
-        tier = Tier.objects.filter(provider_price_id=price_id).select_related("product").first() if price_id else None
+        if not price_id:
+            continue
+        tier = (Tier.objects.filter(Q(provider_price_id=price_id) | Q(provider_price_id_month=price_id))
+                .select_related("product").first())
         if tier:
-            return tier
-    return None
+            return tier, (Tier.MONTH if tier.provider_price_id_month == price_id else Tier.YEAR)
+    return None, None
 
 
 def _customer_for(data: dict):
@@ -145,7 +151,7 @@ def _subscription(event: WebhookEvent, data: dict) -> str:
     ).exclude(pk=event.pk) if event.occurred_at else WebhookEvent.objects.none()
     if later.exists():
         return "Skipped: a later event for this subscription was already applied."
-    tier = _tier_for(data)
+    tier, interval = _tier_for(data)
     if tier is None:
         return "Ignored: price not linked to a tier (set the tier's provider price id)."
     license_ = License.objects.select_for_update().filter(
@@ -159,7 +165,7 @@ def _subscription(event: WebhookEvent, data: dict) -> str:
             return "Waiting: no email for this subscription yet (process again after the customer event)."
         now = timezone.now()
         license_ = License.objects.create(
-            customer=customer, product=tier.product, tier=tier, status=status,
+            customer=customer, product=tier.product, tier=tier, status=status, interval=interval,
             period_start=start or now, period_end=end or now,
             provider=PROVIDER, provider_subscription_id=sub_id,
         )
@@ -169,6 +175,9 @@ def _subscription(event: WebhookEvent, data: dict) -> str:
     if license_.tier_id != tier.pk:
         license_.tier, license_.product = tier, tier.product
         changed += ["tier", "product"]
+    if license_.interval != interval:
+        license_.interval = interval
+        changed.append("interval")
     if license_.status != License.REVOKED and license_.status != status:
         license_.status = status
         changed.append("status")

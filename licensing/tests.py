@@ -89,17 +89,46 @@ class LicensingTestCase(TestCase):
 
 class CatalogueTests(LicensingTestCase):
     def test_agreed_tiers_loaded(self):
-        safety = {t.code: (t.limits, str(t.price_usd), t.is_free) for t in self.safety.tiers.all()}
-        self.assertEqual(safety["safety-t1"], ({"org_units": 5, "resources": 10}, "0.00", True))
-        self.assertEqual(safety["safety-t2"], ({"org_units": 15, "resources": 25}, "198.00", False))
-        self.assertEqual(safety["safety-t3"], ({"org_units": 50, "resources": 75}, "396.00", False))
-        self.assertEqual(safety["safety-t4"], ({"org_units": 500, "resources": 750}, "792.00", False))
-        cashflow = {t.code: (t.limits, str(t.price_usd)) for t in self.cashflow.tiers.all()}
-        self.assertEqual(cashflow["cashflow-t1"], ({"users": 1, "cashflow_lines": 50}, "0.00"))
-        self.assertEqual(cashflow["cashflow-t2"], ({"users": 3, "cashflow_lines": 200}, "110.00"))
-        self.assertEqual(cashflow["cashflow-t3"], ({"users": 5, "cashflow_lines": 400}, "220.00"))
-        self.assertEqual(cashflow["cashflow-t4"], ({"users": 25, "cashflow_lines": 2000}, "440.00"))
-        self.assertTrue(all(t.interval == "year" for t in Tier.objects.all()))
+        # Agreed 29 Nov 2026 (Pricing Tiers doc): name, limits, yearly and monthly USD, free.
+        safety = {t.code: (t.name, t.limits, str(t.price_usd), str(t.price_month_usd), t.is_free)
+                  for t in self.safety.tiers.all()}
+        self.assertEqual(safety["safety-t1"], ("Free", {"org_units": 5, "resources": 10, "users": 2,
+                                                        "safety_file_indexes": 1}, "0.00", "0.00", True))
+        self.assertEqual(safety["safety-t2"], ("Starter", {"org_units": 15, "resources": 25, "users": 5,
+                                                           "safety_file_indexes": None}, "148.00", "15.00", False))
+        self.assertEqual(safety["safety-t3"], ("Professional", {"org_units": 50, "resources": 75, "users": 15,
+                                                                "safety_file_indexes": None}, "298.00", "30.00", False))
+        self.assertEqual(safety["safety-t4"], ("Enterprise", {"org_units": 500, "resources": 750, "users": None,
+                                                              "safety_file_indexes": None}, "748.00", "75.00", False))
+        cashflow = {t.code: (t.name, t.limits, str(t.price_usd), str(t.price_month_usd))
+                    for t in self.cashflow.tiers.all()}
+        self.assertEqual(cashflow["cashflow-t1"], ("Free", {"users": 1, "cashflow_lines": 50}, "0.00", "0.00"))
+        self.assertEqual(cashflow["cashflow-t2"], ("Starter", {"users": 3, "cashflow_lines": 200}, "148.00", "15.00"))
+        self.assertEqual(cashflow["cashflow-t3"], ("Professional", {"users": 5, "cashflow_lines": 400}, "248.00",
+                                                   "25.00"))
+        self.assertEqual(cashflow["cashflow-t4"], ("Enterprise", {"users": 25, "cashflow_lines": 2000}, "448.00",
+                                                   "45.00"))
+        # Each tier has everything in the one before it.
+        for product in (self.safety, self.cashflow):
+            tiers = list(product.tiers.order_by("order"))
+            self.assertEqual(tiers[0].features, [])
+            for lower, higher in zip(tiers, tiers[1:]):
+                self.assertTrue(set(lower.features) < set(higher.features), (lower, higher))
+        self.assertIn("print_changes", Tier.objects.get(code="safety-t3").features)
+        self.assertNotIn("print_changes", Tier.objects.get(code="safety-t2").features)
+
+    def test_certificate_follows_tier_changes(self):
+        lic = self.paid_license("t@co.za", "safety-t2")
+        first = services.current_certificate(lic)
+        self.assertEqual(services.current_certificate(License.objects.get(pk=lic.pk)).pk, first.pk)  # reused
+        Tier.objects.filter(code="safety-t2").update(features=["reports"], limits={"org_units": 99})
+        again = services.current_certificate(License.objects.get(pk=lic.pk))
+        self.assertNotEqual(again.pk, first.pk)  # limits or features changed in the admin: a new certificate
+        from pi_license import keys as pi_keys
+        from pi_license import verify
+
+        found = verify(again.token, pi_keys.keys_from_jwks(keystore.jwks()), product="pi-safety")
+        self.assertEqual((found.features, found.limits), (["reports"], {"org_units": 99}))
 
     def test_new_product_needs_no_code(self):
         product = Product.objects.create(code="pi-new", name="New", limit_names=["widgets"])
@@ -121,7 +150,7 @@ class FreeTierTests(LicensingTestCase):
         self.assertEqual(lic.email, "jane@acme.co")
         self.assertEqual(lic.org, "Acme")
         self.assertRegex(lic.org_id, r"^ORG-\d{5}$")
-        self.assertEqual(lic.limits, {"org_units": 5, "resources": 10})
+        self.assertEqual(lic.limits, {"org_units": 5, "resources": 10, "users": 2, "safety_file_indexes": 1})
         self.assertEqual(lic.subscription["provider"], "free")
 
     def test_signup_twice_gives_the_same_licence(self):
@@ -160,7 +189,7 @@ class AutoLinkTests(LicensingTestCase):
         data = r.json()["license"]
         self.assertEqual(data["plan"], "safety-t3")
         lic = verify(data["certificate"], self.public_keys(), product="pi-safety")
-        self.assertEqual(lic.limits, {"org_units": 50, "resources": 75})
+        self.assertEqual(lic.limits, {"org_units": 50, "resources": 75, "users": 15, "safety_file_indexes": None})
         self.assertEqual(lic.grace_days, 7)
 
     def test_lapsed_paid_licence_drops_to_tier_1(self):

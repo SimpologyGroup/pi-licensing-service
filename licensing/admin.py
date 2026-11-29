@@ -15,7 +15,8 @@ from .models import (Activation, AppClient, Certificate, Customer, EmailProof, L
 class TierInline(admin.TabularInline):
     model = Tier
     extra = 0
-    fields = ["order", "code", "name", "limits", "price_usd", "interval", "is_free", "provider_price_id", "active"]
+    fields = ["order", "code", "name", "limits", "features", "price_usd", "price_month_usd", "is_free",
+              "provider_price_id", "provider_price_id_month", "active"]
 
 
 @admin.register(Product)
@@ -26,7 +27,8 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(Tier)
 class TierAdmin(admin.ModelAdmin):
-    list_display = ["product", "order", "name", "code", "limits", "price_usd", "interval", "is_free", "active"]
+    list_display = ["product", "order", "name", "code", "limits", "price_usd", "price_month_usd", "is_free", "active"]
+    exclude = ["interval"]
     list_filter = ["product", "is_free", "active"]
 
 
