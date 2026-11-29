@@ -23,6 +23,10 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
   with an emailed six-digit code (`EmailCode` hashed, `EmailProof` 24 h), the linked organisation (`OrgLink`, made
   from a confirmed email of that organisation or by using one of its licences) or the certificate. Never return or
   create anything for an unconfirmed email. The website key (no product) needs no proof.
+- One Org ID across different apps works on every plan. A second account of the same app (separate companies in a
+  group) may link to an organisation (`org-links` or activation) only while it holds a usable licence of that app
+  with `multi_account` (Enterprise): `proof.check_room`, error `enterprise_needed`. Accounts are told apart by
+  account name, so the same account on a new server is not counted twice; links made before stay.
 - One licence, one app account: `Activation` (unique per licence, app client + schema name); `services.InUse` when
   another account has it. Free licences are per account. Certificates name the account once tied.
 - Organisations (`Organisation`): `org_id` ORG-<pk, 5 digits> is set once on the first save from the primary key,

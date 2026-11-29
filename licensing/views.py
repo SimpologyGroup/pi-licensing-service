@@ -189,6 +189,8 @@ def org_link(request):
         proof.link(request.app_client, account, found)
     except proof.NotProven as exc:
         return error(403, "not_proven", str(exc))
+    except proof.NeedsGroupPlan as exc:
+        return error(409, "enterprise_needed", str(exc))
     return JsonResponse({"organisation": {"org_id": found.org_id, "name": found.name}}, status=201)
 
 
@@ -332,6 +334,11 @@ def activation(request):
     if body.get("org_id") and held_by is not None and held_by != org:
         # an app account linked to an organisation only takes that organisation's licences
         return error(409, "other_org", f"This licence belongs to another organisation ({held_by.org_id}).")
+    if held_by is not None:
+        try:
+            proof.check_room(request.app_client, account, held_by)
+        except proof.NeedsGroupPlan as exc:
+            return error(409, "enterprise_needed", str(exc))
     try:
         services.record_activation(license_, request.app_client, account)
     except services.InUse as exc:

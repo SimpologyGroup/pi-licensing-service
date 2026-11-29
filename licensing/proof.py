@@ -38,6 +38,13 @@ class NotProven(Exception):
     """The account has not proved it may see or use this."""
 
 
+class NeedsGroupPlan(Exception):
+    """Another account of the same app is already linked to the organisation, and it has no Enterprise licence."""
+
+
+GROUP_FEATURE = "multi_account"
+
+
 def exempt(app_client) -> bool:
     return app_client.product_id is None
 
@@ -125,8 +132,32 @@ def is_linked(app_client, account_ref: str, organisation) -> bool:
     return OrgLink.objects.filter(app_client=app_client, account_ref=account_ref, organisation=organisation).exists()
 
 
+def has_group_plan(organisation, product, now=None) -> bool:
+    """The organisation holds a usable licence of this app whose tier includes several accounts (Enterprise)."""
+    from .services import is_usable
+
+    licences = License.objects.filter(customer__organisation=organisation, product=product).select_related("tier")
+    return any(GROUP_FEATURE in (x.tier.features or []) and is_usable(x, now) for x in licences)
+
+
+def check_room(app_client, account_ref: str, organisation, now=None):
+    """One Org ID across different apps is fine on every plan. Several accounts of the same app (separate companies
+    in a group) need Enterprise. Accounts are told apart by their name in the app, so the same account on a new
+    server is not counted twice. Links made before this rule stay."""
+    if exempt(app_client) or OrgLink.objects.filter(app_client__product=app_client.product, account_ref=account_ref,
+                                                    organisation=organisation).exists():
+        return
+    others = (OrgLink.objects.filter(organisation=organisation, app_client__product=app_client.product)
+              .exclude(account_ref=account_ref).exists())
+    if others and not has_group_plan(organisation, app_client.product, now):
+        raise NeedsGroupPlan(
+            f"{organisation.name} already has an account in {app_client.product.name}. Several accounts for "
+            f"separate companies in one organisation need the Enterprise plan.")
+
+
 def link(app_client, account_ref: str, organisation, now=None) -> OrgLink:
-    """Link the account to an organisation it has proved an email of (or is already linked to)."""
+    """Link the account to an organisation it has proved an email of (or is already linked to). A second account of
+    the same app needs Enterprise (`check_room`)."""
     if not is_linked(app_client, account_ref, organisation):
         now = now or timezone.now()
         since = now - timedelta(hours=settings.LICENSE_EMAIL_PROOF_HOURS)
@@ -135,6 +166,7 @@ def link(app_client, account_ref: str, organisation, now=None) -> OrgLink:
         if not Customer.objects.filter(email__in=list(emails), organisation=organisation).exists():
             raise NotProven("First confirm the email of someone in that organisation with a code (Find Licences "
                             "by Email), then link it.")
+        check_room(app_client, account_ref, organisation, now)
     link_, _ = OrgLink.objects.get_or_create(app_client=app_client, account_ref=account_ref,
                                              organisation=organisation)
     return link_
