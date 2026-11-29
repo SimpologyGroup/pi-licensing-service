@@ -87,7 +87,8 @@ service at `/webhooks/paddle`, which makes the licence (the customer joins the g
 emails the licence id with the steps to use it (app → Subscription → Find Licences → type the emailed code → Use
 This Licence).
 Upgrades, renewals, overdue payments and cancellations update the same licence; a cancelled one runs to the end of
-the paid year (plus the grace days), then the account is back on the free tier.
+the paid year (plus the grace days, set per app in Admin → Products → Grace days, 7 to start with), then the
+account is back on the free tier.
 
 To switch it on (sandbox first, at sandbox-vendors.paddle.com):
 

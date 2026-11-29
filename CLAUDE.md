@@ -34,7 +34,7 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
 - Limits are a plain name → number map (`null` = unlimited). Safety Compliance counts clients + business units +
   sites together as `org_units`.
 - Licence rules live in `licensing/services.py`: a paid licence counts while active, payment overdue or cancelled
-  until period end + LICENSE_GRACE_DAYS; then it expires and the customer is on the product's free tier (issued on
+  until period end + the product's `grace_days` (Admin → Products; certificates carry it to the apps); then it expires and the customer is on the product's free tier (issued on
   the spot, renews itself). Data in the apps is never touched by a lapse.
 - Private keys only in `SIGNING_KEYS_DIR/<kid>.pem` (mode 600, never committed); only `licensing/keystore.py`
   reads them. Never delete an old key file: certificates signed with it must keep verifying.

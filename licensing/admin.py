@@ -20,7 +20,7 @@ class TierInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ["name", "code", "limit_names", "active"]
+    list_display = ["name", "code", "limit_names", "grace_days", "active"]
     inlines = [TierInline]
 
 

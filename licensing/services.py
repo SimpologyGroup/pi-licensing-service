@@ -73,7 +73,8 @@ def free_tier(product: Product) -> Tier:
 
 
 def grace(license_: License) -> timedelta:
-    return timedelta(days=settings.LICENSE_GRACE_DAYS)
+    """Days a paid licence keeps counting after its period end: set per product in the admin (Products)."""
+    return timedelta(days=0 if license_.is_free else license_.product.grace_days)
 
 
 def refresh(license_: License, now=None) -> License:
@@ -220,7 +221,7 @@ def issue_certificate(license_: License, now=None) -> Certificate:
         },
         valid_from=license_.period_start,
         expires_at=license_.period_end,
-        grace_days=0 if tier.is_free else settings.LICENSE_GRACE_DAYS,
+        grace_days=0 if tier.is_free else license_.product.grace_days,
         check_hours=settings.LICENSE_CHECK_HOURS,
         issued_at=now,
         account=account,
