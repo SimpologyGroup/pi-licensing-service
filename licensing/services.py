@@ -311,3 +311,28 @@ def describe(license_: License, now=None) -> dict:
         "period_end": license_.period_end.isoformat(),
         "certificate": wrap(certificate.token),
     }
+
+
+class CannotMerge(Exception):
+    pass
+
+
+@transaction.atomic
+def merge_customers(keep: Customer, others) -> int:
+    """Move the licences of `others` (the same email, in any capitals) to `keep` and delete them. `keep` keeps its
+    organisation; its name and payment customer id are filled from the others when empty. Returns licences moved."""
+    others = [c for c in others if c.pk != keep.pk]
+    if not others:
+        raise CannotMerge("Choose at least two customers.")
+    for other in others:
+        if normalise_email(other.email) != normalise_email(keep.email):
+            raise CannotMerge(f"{other.email} is not the same email as {keep.email}.")
+    moved = 0
+    for other in others:
+        moved += License.objects.filter(customer=other).update(customer=keep)
+        for field in ("name", "provider_customer_id"):
+            if not getattr(keep, field) and getattr(other, field):
+                setattr(keep, field, getattr(other, field))
+        other.delete()
+    keep.save()  # lower-cases the email now that the others are gone
+    return moved

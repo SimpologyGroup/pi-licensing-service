@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
 
@@ -96,7 +97,22 @@ class Customer(models.Model):
         ordering = ["email"]
 
     def __str__(self):
-        return f"{self.email} ({self.organisation.org_id})" if self.organisation_id else self.email
+        if self.organisation_id:
+            return f"{self.email} ({self.organisation.org_id} {self.organisation.name})"
+        return self.email
+
+    def clean(self):
+        super().clean()
+        self.email = (self.email or "").strip().lower()
+        same = Customer.objects.filter(email__iexact=self.email).exclude(pk=self.pk).select_related(
+            "organisation").first()
+        if same is not None:
+            raise ValidationError({"email": f"There is already a customer with this email: {same}."})
+
+    def save(self, *args, **kwargs):
+        # Emails are kept lower case, so the unique check also catches the same email typed with capitals.
+        self.email = (self.email or "").strip().lower()
+        super().save(*args, **kwargs)
 
     @property
     def org_id(self):

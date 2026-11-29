@@ -670,3 +670,68 @@ class ProofTests(LicensingTestCase):
         self.paid_license("boss@acme.co", "cashflow-t3")
         r = self.get("account_license", self.website_key, email="boss@acme.co", product="pi-cashflow")
         self.assertEqual(r.status_code, 200)
+
+
+class CustomerEmailTests(LicensingTestCase):
+    def test_email_stored_lower_case_so_capitals_clash(self):
+        Customer.objects.create(email="Boss@Acme.co")
+        self.assertTrue(Customer.objects.filter(email="boss@acme.co").exists())
+        from django.db import IntegrityError, transaction
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Customer.objects.create(email="BOSS@acme.co")
+
+    def test_admin_form_refuses_same_email(self):
+        from django.core.exceptions import ValidationError
+
+        acme = Organisation.objects.create(name="Acme")
+        Customer.objects.create(email="boss@acme.co", organisation=acme)
+        other = Customer(email="Boss@ACME.co")
+        with self.assertRaises(ValidationError) as caught:
+            other.full_clean()
+        self.assertIn(f"{acme.org_id} Acme", str(caught.exception))
+
+    def test_name_shows_organisation(self):
+        acme = Organisation.objects.create(name="Acme")
+        c = Customer.objects.create(email="boss@acme.co", organisation=acme)
+        self.assertEqual(str(c), f"boss@acme.co ({acme.org_id} Acme)")
+
+    def test_merge_moves_licences(self):
+        acme = Organisation.objects.create(name="Acme")
+        other = Organisation.objects.create(name="Other")
+        keep = Customer.objects.create(email="boss@acme.co", organisation=acme)
+        dup = Customer.objects.create(email="x@x.co", organisation=other, name="Boss")
+        Customer.objects.filter(pk=dup.pk).update(email="Boss@Acme.co")  # as made before emails were lower-cased
+        dup.refresh_from_db()
+        lic = self.paid_license("x@y.co", "cashflow-t3")
+        lic.customer = dup
+        lic.save()
+        moved = services.merge_customers(keep, [keep, dup])
+        self.assertEqual(moved, 1)
+        lic.refresh_from_db()
+        self.assertEqual(lic.customer, keep)
+        self.assertFalse(Customer.objects.filter(pk=dup.pk).exists())
+        keep.refresh_from_db()
+        self.assertEqual((keep.organisation, keep.name), (acme, "Boss"))
+
+    def test_merge_refuses_different_emails(self):
+        a = Customer.objects.create(email="a@x.co")
+        b = Customer.objects.create(email="b@x.co")
+        with self.assertRaises(services.CannotMerge):
+            services.merge_customers(a, [a, b])
+
+    def test_merge_action_in_admin(self):
+        from django.contrib.auth import get_user_model
+
+        admin_user = get_user_model().objects.create_superuser("root", "root@x.co", "pw-12345-xyz")
+        self.client.force_login(admin_user)
+        keep = Customer.objects.create(email="boss@acme.co")
+        dup = Customer.objects.create(email="tmp@x.co")
+        Customer.objects.filter(pk=dup.pk).update(email="BOSS@acme.co")
+        url = reverse("admin:licensing_customer_changelist")
+        r = self.client.post(url, {"action": "merge", "_selected_action": [keep.pk, dup.pk]})
+        self.assertContains(r, "Choose the one to keep")
+        r = self.client.post(url, {"action": "merge", "_selected_action": [keep.pk, dup.pk], "keep": keep.pk},
+                             follow=True)
+        self.assertContains(r, "Merged into boss@acme.co")
+        self.assertEqual(Customer.objects.count(), 1)
