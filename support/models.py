@@ -15,6 +15,7 @@ class Agent(models.Model):
     active = models.BooleanField(default=True)
     notify = models.BooleanField("email me new tickets", default=True,
                                  help_text="New and unassigned tickets are emailed to agents with this ticked.")
+    photo = models.FileField(upload_to="agents/", blank=True, help_text="Square JPEG, set on My Profile.")
 
     class Meta:
         ordering = ["user__first_name", "user__username"]
@@ -25,6 +26,17 @@ class Agent(models.Model):
     @property
     def name(self):
         return self.user.get_full_name() or self.user.get_username()
+
+    @property
+    def initials(self):
+        parts = [p for p in (self.user.first_name, self.user.last_name) if p] or [self.user.get_username()]
+        return "".join(p[0] for p in parts[:2]).upper()
+
+    @property
+    def photo_url(self):
+        from django.urls import reverse
+
+        return f"{reverse('desk_photo', args=[self.pk])}?v={self.photo.name.rsplit('/', 1)[-1]}" if self.photo else ""
 
 
 class HoldReason(models.Model):

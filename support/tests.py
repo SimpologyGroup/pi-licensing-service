@@ -334,3 +334,59 @@ class AddressTests(TestCase):
         r = self.client.get("/admin/")
         self.assertContains(r, '<a href="/desk/">Support Desk</a>')
         self.assertNotContains(r, "View site")
+
+
+class ProfileTests(SupportTestCase):
+    def png(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        out = BytesIO()
+        Image.new("RGB", (400, 300), "red").save(out, "PNG")
+        return SimpleUploadedFile("me.png", out.getvalue(), "image/png")
+
+    def test_agent_changes_own_profile_photo_and_password(self):
+        self.client.force_login(self.user)
+        page = self.client.get("/desk/")
+        self.assertContains(page, "Performance Insight Support Desk</a>")
+        self.assertContains(page, 'href="/desk/profile/"')
+        self.assertNotContains(page, 'href="/admin/">Setup')  # not staff
+        r = self.client.post("/desk/profile/", {"first_name": "Thandi", "last_name": "Mokoena", "email": "piet@pi.test"})
+        self.assertContains(r, "Another login already uses this email.")
+        r = self.client.post("/desk/profile/", {"first_name": "Thandi", "last_name": "Mokoena",
+                                                "email": "Thandi.M@pi.test", "photo": self.png()})
+        self.assertRedirects(r, "/desk/profile/")
+        self.user.refresh_from_db()
+        self.agent.refresh_from_db()
+        self.assertEqual((self.user.get_full_name(), self.user.email, self.agent.notify),
+                         ("Thandi Mokoena", "thandi.m@pi.test", False))
+        photo = self.client.get(f"/desk/photo/{self.agent.pk}/")
+        from PIL import Image
+        self.assertEqual(Image.open(__import__("io").BytesIO(b"".join(photo.streaming_content))).size, (256, 256))
+        self.assertContains(self.client.get("/desk/"), self.agent.photo_url)
+        self.client.logout()
+        self.assertEqual(self.client.get(f"/desk/photo/{self.agent.pk}/").status_code, 302)
+        self.client.force_login(self.user)
+        old = self.agent.photo.name
+        self.client.post("/desk/profile/", {"first_name": "Thandi", "email": "thandi.m@pi.test", "remove_photo": "on",
+                                            "notify": "on"})
+        self.agent.refresh_from_db()
+        self.assertFalse(self.agent.photo)
+        self.assertFalse(self.agent.photo.storage.exists(old))
+        r = self.client.post("/desk/profile/password/", {"old_password": "a-long-password-1",
+                                                         "new_password1": "another-long-pass-9",
+                                                         "new_password2": "another-long-pass-9"})
+        self.assertRedirects(r, "/desk/profile/")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("another-long-pass-9"))
+        self.assertEqual(self.client.get("/desk/").status_code, 200)  # still signed in
+
+    def test_bad_photo_and_setup_link_for_staff(self):
+        self.user.is_staff = True
+        self.user.save()
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get("/desk/"), 'href="/admin/">Setup')
+        r = self.client.post("/desk/profile/", {"first_name": "T", "email": "thandi@pi.test",
+                                                "photo": SimpleUploadedFile("x.png", b"not a picture", "image/png")})
+        self.assertContains(r, "could not be read")

@@ -1,5 +1,5 @@
 {% extends "support/base.html" %}
-{% block brand %}<a href="{% url 'desk' %}">{{ company }} <small>Support Desk</small></a>
-<nav><a href="{% url 'desk' %}">Tickets</a><a href="{% url 'desk_new' %}">New Ticket</a><a href="/admin/support/">Setup</a>
-{% if agent %}<span><small>{{ agent.name }}</small></span>{% endif %}
-<form method="post" action="{% url 'desk_logout' %}" style="display:inline">{% csrf_token %}<button style="background:none;border:0;color:#fff;font:inherit;cursor:pointer;opacity:.9;padding:0">Sign Out</button></form></nav>{% endblock %}
+{% block brand %}<a class="brand" href="{% url 'desk' %}">{{ company }} Support Desk</a>
+<nav>{% with u=request.resolver_match.url_name %}<a href="{% url 'desk' %}" class="{% if u == 'desk' or u == 'desk_ticket' %}on{% endif %}">Tickets</a><a href="{% url 'desk_new' %}" class="{% if u == 'desk_new' %}on{% endif %}">New Ticket</a>{% if user.is_staff %}<a href="/admin/">Setup</a>{% endif %}{% endwith %}</nav>
+{% if agent %}<div class="user"><a class="me" href="{% url 'desk_profile' %}" title="{{ agent.name }} – My Profile: name, email, photo, password and appearance">{% include "support/_avatar.html" with person=agent size=30 %}<span>{{ agent.name }}</span></a>
+<form method="post" action="{% url 'desk_logout' %}">{% csrf_token %}<button type="submit">Sign Out</button></form></div>{% endif %}{% endblock %}

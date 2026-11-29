@@ -10,7 +10,7 @@
 <div>
 {% if ticket.status == 'closed' %}<div class="panel"><h2>Resolution</h2><div style="white-space:pre-wrap">{{ ticket.resolution }}</div></div>{% endif %}
 {% for m in thread %}
-<div class="msg {{ m.kind }}"><div class="who"><b>{% if m.kind == 'customer' %}{{ m.author|default:ticket.email }}{% else %}{{ m.author }}{% if m.kind == 'note' %} · internal note{% endif %}{% endif %}</b>
+<div class="msg {{ m.kind }}"><div class="who"><b>{% if m.kind == 'customer' %}{{ m.author|default:ticket.email }}{% else %}{% if m.agent %}{% include "support/_avatar.html" with person=m.agent size=26 %}{% endif %}{{ m.author }}{% if m.kind == 'note' %} · internal note{% endif %}{% endif %}</b>
 <span>{{ m.created|date:"j M Y H:i" }} · {{ m.get_via_display }}</span></div>
 <div class="body">{{ m.body }}</div>
 {% if m.attachments.all %}<div class="files">{% for a in m.attachments.all %}<a href="{% url 'support_file' a.pk %}">{{ a.name }}</a> ({{ a.size|filesizeformat }}){% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
