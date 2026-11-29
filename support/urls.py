@@ -16,4 +16,7 @@ urlpatterns = [
     path("desk/", views.desk, name="desk"),
     path("desk/new/", views.desk_new, name="desk_new"),
     path("desk/<int:number>/", views.desk_ticket, name="desk_ticket"),
+    path("desk/profile/", views.desk_profile, name="desk_profile"),
+    path("desk/profile/password/", views.desk_password, name="desk_password"),
+    path("desk/photo/<int:pk>/", views.desk_photo, name="desk_photo"),
 ]

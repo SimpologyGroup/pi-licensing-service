@@ -63,6 +63,10 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
   `support/mail_in.py` (`fetch_support_mail`, IMAP UNSEEN, marked read after filing, InboundMail once per
   Message-ID): ticket's email = customer reply, agent's email = reply to the customer (`#note` = internal), anyone
   else = new ticket; quoted text cut; auto-replies skipped. Attachments in MEDIA_ROOT, only through `support_file`.
+- Look: `support/base.html` uses the apps' colour variables (light/dark, `localStorage.theme`, same key as Setup's
+  toggle). Desk header: brand, Tickets, New Ticket, Setup (staff only, `/admin/`), avatar + name → My Profile
+  (`support/profile.py`: name, email, photo as a 256 px square JPEG served by `desk_photo` to agents only, new-ticket
+  emails, appearance, Change Password). Setup's "View site" link is the Support Desk (`templates/admin/base_site.html`).
 
 ## GitHub
 

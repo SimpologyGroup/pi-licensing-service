@@ -313,3 +313,31 @@ def desk_ticket(request, number):
         assign=assign, licences=licences, reasons=HoldReason.objects.filter(active=True),
         total=services.duration(ticket.total_seconds()), on_hold=services.duration(ticket.hold_seconds()),
         others=Ticket.objects.filter(email=ticket.email).exclude(pk=ticket.pk)[:10]))
+
+
+@agent_required
+@require_http_methods(["GET", "POST"])
+def desk_profile(request):
+    from . import profile
+
+    response = profile.profile(request)
+    return response
+
+
+@agent_required
+@require_http_methods(["GET", "POST"])
+def desk_password(request):
+    from . import profile
+
+    return profile.password(request)
+
+
+@agent_required
+def desk_photo(request, pk):
+    """Agents' photos, for signed-in agents only (media is never served by URL)."""
+    agent = get_object_or_404(Agent, pk=pk)
+    if not agent.photo:
+        raise Http404
+    response = FileResponse(agent.photo.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=86400"
+    return response
