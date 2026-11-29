@@ -44,12 +44,14 @@ FREE_INCLUDES = {
         "Safety file PDF for one safety file index",
         "Two-factor sign-in, restricted personal data controls, change log and security log",
         "User Guide and FAQ",
+        "One Org ID across all Performance Insight applications",
     ],
     "pi-cashflow": [
         "Cash-flow forecast with events and categories",
         "Scenarios",
         "Archiving lines",
         "Two-factor sign-in and security log",
+        "One Org ID across all Performance Insight applications",
     ],
 }
 FEATURE_LABELS = {
@@ -69,8 +71,7 @@ FEATURE_LABELS = {
         "change_history": "Change history on every line",
     },
     "*": {
-        "multi_account": "Several accounts under one organisation, with one Org ID across all Performance Insight "
-                         "applications",
+        "multi_account": "Several accounts for separate companies in a group, under one Org ID",
         "priority_support": "Priority support",
     },
 }

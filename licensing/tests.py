@@ -711,6 +711,59 @@ class ProofTests(LicensingTestCase):
         self.assertEqual(r.status_code, 201)
         self.assertIsNone(Customer.objects.get(email="new@x.co").organisation)
 
+    def _acme(self, tier="cashflow-t2"):
+        acme = Organisation.objects.create(name="Acme")
+        services.get_or_create_customer("boss@acme.co", org_id=acme.org_id)
+        lic = self.paid_license("boss@acme.co", tier)
+        return acme, lic
+
+    def test_one_org_id_across_apps_on_every_plan(self):
+        acme, _ = self._acme()
+        self.confirm("boss@acme.co", "acme")
+        self.assertEqual(self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme"})
+                         .status_code, 201)
+        self.confirm("boss@acme.co", "acme", key=self.safety_key)
+        self.assertEqual(self.post("org_link", self.safety_key, {"org_id": acme.org_id, "account": "acme"})
+                         .status_code, 201)
+
+    def test_second_account_in_the_same_app_needs_enterprise(self):
+        acme, lic = self._acme()
+        self.confirm("boss@acme.co", "acme")
+        self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme"})
+        self.confirm("boss@acme.co", "acme_coal")
+        r = self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme_coal"})
+        self.assertEqual((r.status_code, r.json()["error"]), (409, "enterprise_needed"))
+        self.assertIn("Enterprise", r.json()["message"])
+        # nor by using one of the organisation's licences
+        r = self.post("activation", self.cashflow_key, {"lid": lic.lid, "account": "acme_coal"})
+        self.assertEqual((r.status_code, r.json()["error"]), (409, "enterprise_needed"))
+        self.assertFalse(Activation.objects.filter(account_ref="acme_coal").exists())
+        # the first account may still link again
+        self.assertEqual(self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme"})
+                         .status_code, 201)
+        # with Enterprise it may
+        self.paid_license("boss@acme.co", "cashflow-t4")
+        r = self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme_coal"})
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_a_lapsed_enterprise_licence_does_not_count(self):
+        acme, _ = self._acme()
+        self.paid_license("boss@acme.co", "cashflow-t4", status=License.EXPIRED)
+        self.confirm("boss@acme.co", "acme")
+        self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme"})
+        self.confirm("boss@acme.co", "acme_coal")
+        r = self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme_coal"})
+        self.assertEqual(r.status_code, 409)
+
+    def test_same_account_on_a_new_server_is_not_counted_twice(self):
+        acme, _ = self._acme()
+        self.confirm("boss@acme.co", "acme")
+        self.post("org_link", self.cashflow_key, {"org_id": acme.org_id, "account": "acme"})
+        _, new_server = AppClient.create_with_key("Cash Flow (new server)", self.cashflow)
+        self.confirm("boss@acme.co", "acme", key=new_server)
+        r = self.post("org_link", new_server, {"org_id": acme.org_id, "account": "acme"})
+        self.assertEqual(r.status_code, 201, r.content)
+
     def test_website_key_needs_no_proof(self):
         self.paid_license("boss@acme.co", "cashflow-t3")
         r = self.get("account_license", self.website_key, email="boss@acme.co", product="pi-cashflow")
