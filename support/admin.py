@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Agent, HoldReason, InboundMail, Message, Ticket, TicketEvent
+from .models import Agent, HoldReason, InboundMail, Message, Ticket, TicketEvent, TicketType
 
 
 @admin.register(Agent)
@@ -17,6 +17,13 @@ class AgentAdmin(admin.ModelAdmin):
 @admin.register(HoldReason)
 class HoldReasonAdmin(admin.ModelAdmin):
     list_display = ("name", "order", "waits_on_customer", "active")
+    list_editable = ("order", "active")
+
+
+@admin.register(TicketType)
+class TicketTypeAdmin(admin.ModelAdmin):
+    """Kinds of ticket customers choose from; one in use can be switched off (Active) but not deleted."""
+    list_display = ("name", "description", "order", "active")
     list_editable = ("order", "active")
 
 
@@ -45,8 +52,8 @@ class EventInline(admin.TabularInline):
 @admin.register(Ticket)
 class TicketAdmin(admin.ModelAdmin):
     """Read-only list; tickets are worked on the desk (/desk/)."""
-    list_display = ("ref", "subject", "email", "product", "agent", "status", "created")
-    list_filter = ("status", "product", "agent", "source")
+    list_display = ("ref", "ticket_type", "subject", "email", "product", "agent", "status", "created")
+    list_filter = ("status", "ticket_type", "product", "agent", "source")
     search_fields = ("subject", "email", "company", "org_id", "number")
     inlines = [MessageInline, EventInline]
     readonly_fields = [f.name for f in Ticket._meta.fields]

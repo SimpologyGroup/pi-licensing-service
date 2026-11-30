@@ -19,8 +19,8 @@ from django.views.decorators.http import require_http_methods
 
 from . import services
 from .forms import (AgentReplyForm, AssignForm, CloseForm, CodeForm, DeskTicketForm, EmailForm, HoldForm, ReplyForm,
-                    RequestForm)
-from .models import Agent, Attachment, HoldReason, PortalCode, Ticket
+                    RequestForm, TicketTypeForm)
+from .models import Agent, Attachment, HoldReason, PortalCode, Ticket, TicketType
 
 PORTAL_HOURS = 24
 CODE_MINUTES = 15
@@ -69,7 +69,8 @@ def new_request(request):
                     email=email, name=data["name"], company=data["company"], subject=data["subject"],
                     body=data["body"], product=None if data["product"] == "other" else data["product"],
                     account_ref=data["account_ref"], org_id=data["org_id"],
-                    source=Ticket.APP if data["account_ref"] else Ticket.WEB, files=data["files"])
+                    source=Ticket.APP if data["account_ref"] else Ticket.WEB, files=data["files"],
+                    ticket_type=data["ticket_type"])
                 request.session["support_sent"] = ticket.ref
                 return redirect("support_thanks")
     else:
@@ -77,7 +78,8 @@ def new_request(request):
         form = RequestForm(initial={"name": g.get("name", ""), "email": g.get("email", ""),
                                     "company": g.get("company", ""), "product": g.get("app", ""),
                                     "account_ref": g.get("account", ""), "org_id": g.get("org", ""),
-                                    "subject": g.get("subject", "")})
+                                    "subject": g.get("subject", ""),
+                                    "ticket_type": TicketType.objects.filter(name__iexact=g.get("type", "")).first()})
     stamp = signing.dumps(timezone.now().timestamp(), salt="support-form")
     return render(request, "support/new.html", _base(form=form, stamp=stamp, from_app=request.GET.get("account")))
 
@@ -117,7 +119,7 @@ def my_requests(request):
             request.session["support_code_email"] = address
             return redirect("support_code")
         return render(request, "support/my_email.html", _base(form=form))
-    tickets = Ticket.objects.filter(email=email).select_related("product")
+    tickets = Ticket.objects.filter(email=email).select_related("product", "ticket_type")
     return render(request, "support/my_list.html", _base(email=email, tickets=tickets))
 
 
@@ -226,6 +228,12 @@ def desk(request):
         "on_hold": tickets.filter(status=Ticket.ON_HOLD),
         "closed": tickets.filter(status=Ticket.CLOSED),
     }.get(view, tickets)
+    types = TicketType.objects.all()
+    type_id = request.GET.get("type", "")
+    if type_id == "none":
+        tickets = tickets.filter(ticket_type__isnull=True)
+    elif type_id.isdigit():
+        tickets = tickets.filter(ticket_type_id=int(type_id))
     q = request.GET.get("q", "").strip()
     if q:
         number = q.upper().replace(f"{settings.SUPPORT_REF_PREFIX}-", "")
@@ -239,7 +247,8 @@ def desk(request):
         "mine": Ticket.objects.filter(agent=request.agent).exclude(status=Ticket.CLOSED).count(),
     }
     return render(request, "support/desk_list.html", _base(
-        tickets=tickets[:300], view=view, views=VIEWS, q=q, counts=counts, agent=request.agent))
+        tickets=tickets.select_related("ticket_type")[:300], view=view, views=VIEWS, q=q, counts=counts,
+        agent=request.agent, types=types, type_id=type_id))
 
 
 @agent_required
@@ -251,7 +260,7 @@ def desk_new(request):
         ticket = services.open_ticket(email=d["email"], name=d["name"], company=d["company"], subject=d["subject"],
                                       body=d["body"], product=None if d["product"] in ("", "other") else d["product"],
                                       account_ref=d["account_ref"], org_id=d["org_id"], source=Ticket.DESK,
-                                      agent=request.agent)
+                                      agent=request.agent, ticket_type=d["ticket_type"])
         messages.success(request, f"{ticket.ref} opened and emailed to the customer.")
         return redirect("desk_ticket", number=ticket.number)
     return render(request, "support/desk_new.html", _base(form=form, agent=request.agent))
@@ -261,12 +270,13 @@ def desk_new(request):
 @require_http_methods(["GET", "POST"])
 def desk_ticket(request, number):
     ticket = get_object_or_404(Ticket.objects.select_related("agent__user", "product", "customer__organisation",
-                                                             "hold_reason", "previous"), number=number)
+                                                             "hold_reason", "previous", "ticket_type"), number=number)
     agent = request.agent
     reply = AgentReplyForm(prefix="r")
     hold = HoldForm(prefix="h")
     close = CloseForm(prefix="c", initial={"tell_customer": True})
     assign = AssignForm(prefix="a", initial={"agent": ticket.agent})
+    kind = TicketTypeForm(prefix="t", initial={"ticket_type": ticket.ticket_type})
     if request.method == "POST":
         action = request.POST.get("action")
         try:
@@ -284,6 +294,11 @@ def desk_ticket(request, number):
                 assign = AssignForm(request.POST, prefix="a")
                 if assign.is_valid():
                     services.assign(ticket, assign.cleaned_data["agent"], agent)
+                    return redirect("desk_ticket", number=number)
+            elif action == "type":
+                kind = TicketTypeForm(request.POST, prefix="t")
+                if kind.is_valid():
+                    services.set_type(ticket, kind.cleaned_data["ticket_type"], agent)
                     return redirect("desk_ticket", number=number)
             elif action == "hold":
                 hold = HoldForm(request.POST, prefix="h")
@@ -310,7 +325,7 @@ def desk_ticket(request, number):
     licences = ticket.customer.licenses.select_related("product", "tier") if ticket.customer else []
     return render(request, "support/desk_ticket.html", _base(
         ticket=ticket, thread=thread, events=ticket.events.all(), agent=agent, reply=reply, hold=hold, close=close,
-        assign=assign, licences=licences, reasons=HoldReason.objects.filter(active=True),
+        assign=assign, kind=kind, licences=licences, reasons=HoldReason.objects.filter(active=True),
         total=services.duration(ticket.total_seconds()), on_hold=services.duration(ticket.hold_seconds()),
         others=Ticket.objects.filter(email=ticket.email).exclude(pk=ticket.pk)[:10]))
 

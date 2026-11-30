@@ -59,6 +59,11 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
   Unassigned → Open (assigned) → On Hold (HoldReason required) → Closed (resolution required); every change is a
   TicketEvent (timing: `hold_seconds`, `total_seconds`). Customer reply: ends a `waits_on_customer` hold, reopens a
   closed ticket within SUPPORT_REOPEN_DAYS, later starts a new ticket (`previous`).
+- Ticket types (`TicketType`, Setup → Ticket Types; Incident, Request, Feature Request from migration 0005): required
+  on the request form (`?type=<name>` preselects), set on the desk (`set_type`, logged), list filter. Agent emails:
+  `_tell_agent` sends "assigned to you" when someone else assigns a ticket, and the owner gets `agent_status` when
+  another agent changes its status (`_set_status(..., actor=)`); customer-reply alerts say when the reply reopened
+  the ticket or ended a hold.
 - Email: subject `[PI-00042]`, Message-ID `<ticket-N-...@SUPPORT_MAIL_DOMAIN>`, reply line on top.
   `support/mail_in.py` (`fetch_support_mail`, IMAP UNSEEN, marked read after filing, InboundMail once per
   Message-ID): ticket's email = customer reply, agent's email = reply to the customer (`#note` = internal), anyone

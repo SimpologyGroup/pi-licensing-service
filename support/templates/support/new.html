@@ -7,6 +7,7 @@
 <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
 <input type="hidden" name="t" value="{{ stamp }}">
 {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% include "support/_field.html" with field=form.ticket_type %}
 {% include "support/_field.html" with field=form.name %}
 {% include "support/_field.html" with field=form.email %}
 {% include "support/_field.html" with field=form.company %}

@@ -55,6 +55,21 @@ class HoldReason(models.Model):
         return self.name
 
 
+class TicketType(models.Model):
+    """What kind of ticket it is: Incident, Request, Feature Request (Setup → Ticket Types)."""
+
+    name = models.CharField(max_length=60, unique=True)
+    description = models.CharField(max_length=200, blank=True, help_text="Shown to customers under the choice.")
+    order = models.PositiveSmallIntegerField(default=1)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Ticket(models.Model):
     UNASSIGNED, OPEN, ON_HOLD, CLOSED = "unassigned", "open", "on_hold", "closed"
     STATUSES = [(UNASSIGNED, "Unassigned"), (OPEN, "Open"), (ON_HOLD, "On Hold"), (CLOSED, "Closed")]
@@ -63,6 +78,7 @@ class Ticket(models.Model):
 
     number = models.PositiveIntegerField(unique=True, editable=False)
     subject = models.CharField(max_length=200)
+    ticket_type = models.ForeignKey(TicketType, null=True, blank=True, on_delete=models.PROTECT, verbose_name="type")
     status = models.CharField(max_length=12, choices=STATUSES, default=UNASSIGNED, db_index=True)
     agent = models.ForeignKey(Agent, null=True, blank=True, on_delete=models.SET_NULL, related_name="tickets")
     hold_reason = models.ForeignKey(HoldReason, null=True, blank=True, on_delete=models.PROTECT)

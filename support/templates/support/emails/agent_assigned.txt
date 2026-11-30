@@ -1,0 +1,10 @@
+{% autoescape off %}{{ by }} assigned {{ ticket.ref }} to you: {{ ticket.subject }}
+
+From: {{ ticket.name|default:ticket.email }} <{{ ticket.email }}>{% if ticket.company %}, {{ ticket.company }}{% endif %}
+Type: {{ ticket.ticket_type.name|default:"–" }}
+App: {{ ticket.product.name|default:"–" }}{% if ticket.account_ref %} · account {{ ticket.account_ref }}{% endif %}{% if ticket.org_id %} · {{ ticket.org_id }}{% endif %}
+Status: {{ ticket.get_status_display }}
+{% if desk %}
+Open it on the desk: {{ desk }}{% endif %}
+
+Reply to this email to answer the customer. Start your reply with #note to add an internal note instead.{% endautoescape %}

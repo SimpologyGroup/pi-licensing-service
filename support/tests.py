@@ -14,7 +14,7 @@ from django.utils import timezone
 from licensing.models import Product
 
 from . import mail_in, services
-from .models import Agent, HoldReason, InboundMail, Message, PortalCode, Ticket
+from .models import Agent, HoldReason, InboundMail, Message, PortalCode, Ticket, TicketType
 
 MEDIA = tempfile.mkdtemp()
 
@@ -49,7 +49,8 @@ class SupportTestCase(TestCase):
 
 class PublicFormTests(SupportTestCase):
     def post(self, **extra):
-        data = {"name": "Jan", "email": "Jan@Acme.co", "company": "Acme", "product": "pi-safety",
+        data = {"ticket_type": TicketType.objects.get(name="Incident").pk,
+                "name": "Jan", "email": "Jan@Acme.co", "company": "Acme", "product": "pi-safety",
                 "subject": "Can't upload evidence", "body": "The upload fails.", "t": self.stamp(), "org_id": "org-00007",
                 "account_ref": "acme"}
         data.update(extra)
@@ -324,6 +325,7 @@ class DeskTests(SupportTestCase):
         self.client.force_login(self.user)
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post("/desk/new/", {"email": "caller@co.za", "subject": "Phone call", "product": "pi-cashflow",
+                                                "ticket_type": TicketType.objects.get(name="Request").pk,
                                                 "body": "As discussed, we'll check your import."})
         t = Ticket.objects.get()
         self.assertRedirects(r, f"/desk/{t.number}/")
@@ -396,3 +398,73 @@ class ProfileTests(SupportTestCase):
         r = self.client.post("/desk/profile/", {"first_name": "T", "email": "thandi@pi.test",
                                                 "photo": SimpleUploadedFile("x.png", b"not a picture", "image/png")})
         self.assertContains(r, "could not be read")
+
+
+class TypeAndAgentEmailTests(SupportTestCase):
+    def test_types_on_the_form_the_desk_and_the_filter(self):
+        r = self.client.get("/support/?type=feature%20request")
+        self.assertContains(r, "Feature Request – Something new")
+        feature = TicketType.objects.get(name="Feature Request")
+        self.assertEqual(r.context["form"].initial["ticket_type"], feature)
+        r = self.client.post("/support/", {"name": "Jan", "email": "jan@acme.co", "product": "pi-safety",
+                                           "subject": "Dark mode", "body": "Please", "t": self.stamp()})
+        self.assertContains(r, "This field is required")  # the type must be chosen
+        wish = self.ticket(ticket_type=feature, subject="Dark mode")
+        bug = self.ticket(ticket_type=TicketType.objects.get(name="Incident"), subject="Upload fails")
+        self.client.force_login(self.user)
+        r = self.client.get(f"/desk/?type={feature.pk}")
+        self.assertContains(r, wish.ref)
+        self.assertNotContains(r, bug.ref)
+        self.client.post(f"/desk/{bug.number}/", {"action": "type", "t-ticket_type": feature.pk})
+        bug.refresh_from_db()
+        self.assertEqual(bug.ticket_type, feature)
+        self.assertTrue(bug.events.filter(text="Type: Incident → Feature Request").exists())
+        services.close(bug, "Added to the list", self.agent)
+        Ticket.objects.filter(pk=bug.pk).update(closed_at=timezone.now() - timedelta(days=30))
+        bug.refresh_from_db()
+        self.assertEqual(services.customer_reply(bug, "Any news?").ticket_type, feature)  # follow-on keeps it
+
+    def test_assigning_to_someone_else_emails_them(self):
+        t = self.ticket()
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.assign(t, self.agent2, self.agent)
+        self.assertEqual([m.to for m in mail.outbox], [["piet@pi.test"]])
+        self.assertIn("Thandi assigned PI-00001 to you", mail.outbox[0].body)
+        self.assertIn("https://help.pi.test/desk/1/", mail.outbox[0].body)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.assign(t, self.agent, self.agent)  # taking it yourself: no email
+        self.assertEqual(mail.outbox, [])
+
+    def test_status_changed_by_someone_else_emails_the_owner(self):
+        t = self.ticket()
+        services.assign(t, self.agent2, self.agent2)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.hold(t, self.third, "Vendor", self.agent2)  # own change: no email
+        self.assertEqual(mail.outbox, [])
+        with self.captureOnCommitCallbacks(execute=True):
+            services.resume(t, self.agent)
+        self.assertEqual([m.to for m in mail.outbox], [["piet@pi.test"]])
+        self.assertIn("Thandi changed the status of your ticket PI-00001: On Hold → Open", mail.outbox[0].body)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.close(t, "Done", self.agent)
+        self.assertIn("Open → Closed", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, ["piet@pi.test"])
+
+    def test_customer_reply_says_what_it_changed(self):
+        t = self.ticket()
+        services.assign(t, self.agent2, self.agent2)
+        services.close(t, "Done", self.agent2)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.customer_reply(t, "Still broken")
+        alert = [m for m in mail.outbox if m.to == ["piet@pi.test"]][0]
+        self.assertIn("this opened the closed ticket again", alert.body)
+        services.hold(t, self.waiting, "", self.agent2)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.customer_reply(t, "Here is the log")
+        self.assertIn("this took the ticket off hold", mail.outbox[0].body)

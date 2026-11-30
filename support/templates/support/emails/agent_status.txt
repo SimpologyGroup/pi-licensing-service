@@ -1,0 +1,7 @@
+{% autoescape off %}{{ by }} changed the status of your ticket {{ ticket.ref }}: {{ old }} → {{ new }}{% if note and note != new %}
+{{ note }}{% endif %}
+
+{{ ticket.subject }}
+From: {{ ticket.name|default:ticket.email }} <{{ ticket.email }}>{% if ticket.company %}, {{ ticket.company }}{% endif %}
+{% if desk %}
+Open it on the desk: {{ desk }}{% endif %}{% endautoescape %}

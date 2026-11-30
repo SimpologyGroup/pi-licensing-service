@@ -3,7 +3,7 @@
 {% block content %}
 <p><a href="{% url 'support_my' %}">← My Requests</a></p>
 <h1>{{ ticket.subject }}</h1>
-<p class="lead">{{ ticket.ref }} · opened {{ ticket.created|date:"j M Y H:i" }} · {% if ticket.status == 'closed' %}Closed{% else %}Open{% endif %}</p>
+<p class="lead">{{ ticket.ref }}{% if ticket.ticket_type %} · {{ ticket.ticket_type.name }}{% endif %} · opened {{ ticket.created|date:"j M Y H:i" }} · {% if ticket.status == 'closed' %}Closed{% else %}Open{% endif %}</p>
 {% if ticket.status == 'closed' and ticket.resolution %}<div class="panel"><h2>Resolution</h2><div class="body" style="white-space:pre-wrap">{{ ticket.resolution }}</div></div>{% endif %}
 {% for m in thread %}
 <div class="msg {% if m.kind == 'agent' %}agent{% endif %}"><div class="who"><b>{% if m.kind == 'agent' %}{{ m.author }} · {{ company }} Support{% else %}{{ m.author|default:"You" }}{% endif %}</b><span>{{ m.created|date:"j M Y H:i" }}</span></div>
