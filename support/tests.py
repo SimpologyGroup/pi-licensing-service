@@ -68,6 +68,12 @@ class PublicFormTests(SupportTestCase):
         self.assertEqual(to_customer.subject, f"[{t.ref}] Can't upload evidence")
         self.assertIn(services.REPLY_LINE, to_customer.body)
         self.assertEqual(to_customer.reply_to, ["support@pi.test"])
+        html = to_customer.alternatives[0][0]
+        self.assertIn("<p>Hello Jan,</p>", html)
+        self.assertNotIn("&lt;p&gt;", html)
+        alert = [m for m in mail.outbox if m.to == ["thandi@pi.test"]][0].alternatives[0][0]
+        self.assertIn('<a href="https://help.pi.test/desk/1/"', alert)
+        self.assertIn('Jan &lt;<a href="mailto:jan@acme.co">', alert)  # text escaped, links clickable
         self.assertEqual([m.to for m in mail.outbox if m.to != ["jan@acme.co"]], [["thandi@pi.test"]])  # notify only
         self.assertContains(self.client.get("/support/thanks/"), t.ref)
 

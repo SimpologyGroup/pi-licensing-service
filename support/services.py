@@ -10,7 +10,8 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.html import escape, linebreaks
+from django.utils.html import linebreaks, urlize
+from django.utils.safestring import mark_safe
 
 from licensing.models import Customer, Product
 
@@ -103,7 +104,10 @@ def _send(ticket, to, template, context, files=(), message=None):
     ctx = {"ticket": ticket, "reply_line": REPLY_LINE, "portal": portal_link(ticket),
            "company": settings.STORE_COMPANY, "support_email": settings.SUPPORT_EMAIL, **context}
     text = render_to_string(f"support/emails/{template}.txt", ctx).strip() + "\n"
-    html = render_to_string("support/emails/base.html", {**ctx, "body_html": linebreaks(escape(text))})
+    # The text, escaped, with links made clickable and paragraphs kept; marked safe so the template doesn't escape
+    # it a second time (that showed the <p> tags in the email).
+    body_html = mark_safe(linebreaks(urlize(text, autoescape=True)))
+    html = render_to_string("support/emails/base.html", {**ctx, "body_html": body_html})
     msg_id = f"<ticket-{ticket.number}-{timezone.now():%Y%m%d%H%M%S%f}@{settings.SUPPORT_MAIL_DOMAIN}>"
     email = EmailMultiAlternatives(
         subject=f"[{ticket.ref}] {ticket.subject}", body=text, from_email=settings.SUPPORT_FROM_EMAIL,
