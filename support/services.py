@@ -15,7 +15,7 @@ from django.utils.safestring import mark_safe
 
 from licensing.models import Customer, Product
 
-from .models import Agent, Attachment, HoldReason, Message, Ticket, TicketEvent
+from .models import Agent, Attachment, HoldReason, Message, Ticket, TicketEvent, TicketType
 
 log = logging.getLogger(__name__)
 
@@ -70,9 +70,15 @@ def _event(ticket, kind, by, text="", from_status="", to_status=""):
                                from_status=from_status, to_status=to_status)
 
 
-def _set_status(ticket, status, by, text=""):
+def _set_status(ticket, status, by, text="", actor=None):
+    """Change the status and log it. actor: the Agent who did it; when that is not the ticket's own agent, the
+    ticket's agent is emailed about the change."""
     if ticket.status == status:
         return
+    if _changed_by_someone_else(ticket, actor):
+        _tell_agent(ticket, ticket.agent, "agent_status", {
+            "by": actor.name, "old": dict(Ticket.STATUSES).get(ticket.status, ticket.status),
+            "new": dict(Ticket.STATUSES).get(status, status), "note": text})
     old = ticket.status
     ticket.status = status
     if status == Ticket.CLOSED:
@@ -138,22 +144,40 @@ def _alert_agents(ticket, message, what):
     else:
         to = [a.user.email for a in Agent.objects.filter(active=True, notify=True).select_related("user")
               if a.user.email]
-    desk = settings.SUPPORT_PUBLIC_URL.rstrip("/") + f"/desk/{ticket.number}/" if settings.SUPPORT_PUBLIC_URL else ""
+    desk = _desk_link(ticket)
     for address in to:
         _send(ticket, address, "agent_alert", {"message": message, "what": what, "desk": desk})
+
+
+def _desk_link(ticket):
+    return settings.SUPPORT_PUBLIC_URL.rstrip("/") + f"/desk/{ticket.number}/" if settings.SUPPORT_PUBLIC_URL else ""
+
+
+def _tell_agent(ticket, agent, template, context):
+    """Email one agent about their ticket (after the change is saved)."""
+    if agent and agent.active and agent.user.email:
+        address = agent.user.email
+        transaction.on_commit(lambda: _send(Ticket.objects.get(pk=ticket.pk), address, template,
+                                            {"desk": _desk_link(ticket), **context}))
+
+
+def _changed_by_someone_else(ticket, by):
+    """True when an agent changed a ticket that belongs to another agent (the owner is told by email)."""
+    return isinstance(by, Agent) and ticket.agent_id is not None and ticket.agent_id != by.pk
 
 
 # -- customer side --------------------------------------------------------------------------------
 
 @transaction.atomic
 def open_ticket(*, email, subject, body, name="", company="", product=None, account_ref="", org_id="",
-                source=Ticket.WEB, files=(), email_message_id="", previous=None, agent=None):
+                source=Ticket.WEB, files=(), email_message_id="", previous=None, agent=None, ticket_type=None):
     email = email.strip().lower()
     ticket = Ticket.objects.create(
         email=email, subject=(subject or "Support request").strip()[:200], name=name.strip()[:200],
         company=company.strip()[:200], product=product if isinstance(product, Product) else find_product(product),
         account_ref=account_ref.strip()[:100], org_id=org_id.strip().upper()[:20], source=source,
         customer=Customer.objects.filter(email=email).first(), previous=previous,
+        ticket_type=ticket_type or (previous.ticket_type if previous else None),
         last_customer_message=timezone.now() if source != Ticket.DESK else None)
     message = Message.objects.create(
         ticket=ticket, kind=Message.AGENT if source == Ticket.DESK else Message.CUSTOMER, agent=agent,
@@ -190,14 +214,18 @@ def customer_reply(ticket, body, files=(), via=Ticket.WEB, email_message_id="", 
                                previous=ticket)
         _set_status(ticket, Ticket.OPEN if ticket.agent else Ticket.UNASSIGNED, ticket.email,
                     "Opened again by the customer's reply")
+        what = "Customer replied: this opened the closed ticket again"
     elif ticket.status == Ticket.ON_HOLD and ticket.hold_reason and ticket.hold_reason.waits_on_customer:
         _set_status(ticket, Ticket.OPEN, ticket.email, "The customer replied")
+        what = "Customer replied: this took the ticket off hold"
+    else:
+        what = "Customer replied"
     message = Message.objects.create(ticket=ticket, kind=Message.CUSTOMER, author=author or ticket.name or ticket.email,
                                      body=body.strip(), via=via, email_message_id=email_message_id[:300])
     _attach(message, files)
     ticket.last_customer_message = timezone.now()
     ticket.save(update_fields=["last_customer_message", "updated"])
-    transaction.on_commit(lambda: _alert_agents(Ticket.objects.get(pk=ticket.pk), message, "Customer replied"))
+    transaction.on_commit(lambda: _alert_agents(Ticket.objects.get(pk=ticket.pk), message, what))
     return ticket
 
 
@@ -228,6 +256,8 @@ def assign(ticket, agent, by):
     ticket.agent = agent
     ticket.save(update_fields=["agent", "updated"])
     _event(ticket, TicketEvent.ASSIGNED, _who(by), f"Assigned to {agent.name}" if agent else "Unassigned")
+    if agent and not (isinstance(by, Agent) and by.pk == agent.pk):
+        _tell_agent(ticket, agent, "agent_assigned", {"by": _who(by)})
     if agent and ticket.status == Ticket.UNASSIGNED:
         _set_status(ticket, Ticket.OPEN, _who(by))
     elif not agent and ticket.status == Ticket.OPEN:
@@ -242,7 +272,7 @@ def hold(ticket, reason: HoldReason, note, by):
         raise Refused("Choose why the ticket is on hold.")
     if not ticket.agent:
         assign(ticket, by, by)
-    _set_status(ticket, Ticket.ON_HOLD, _who(by), f"{reason.name}{': ' + note if note else ''}")
+    _set_status(ticket, Ticket.ON_HOLD, _who(by), f"{reason.name}{': ' + note if note else ''}", actor=by)
     ticket.hold_reason, ticket.hold_note = reason, (note or "").strip()[:300]
     ticket.save(update_fields=["hold_reason", "hold_note", "updated"])
 
@@ -251,7 +281,7 @@ def hold(ticket, reason: HoldReason, note, by):
 def resume(ticket, by):
     if ticket.status != Ticket.ON_HOLD:
         raise Refused("The ticket is not on hold.")
-    _set_status(ticket, Ticket.OPEN, _who(by), "Off hold")
+    _set_status(ticket, Ticket.OPEN, _who(by), "Off hold", actor=by)
 
 
 @transaction.atomic
@@ -264,7 +294,7 @@ def close(ticket, resolution, by, tell_customer=True):
         assign(ticket, by, by)
     ticket.resolution = resolution.strip()
     ticket.save(update_fields=["resolution", "updated"])
-    _set_status(ticket, Ticket.CLOSED, _who(by), "Closed")
+    _set_status(ticket, Ticket.CLOSED, _who(by), "Closed", actor=by)
     if tell_customer:
         transaction.on_commit(lambda: _send(ticket, ticket.email, "closed",
                                             {"reopen_days": settings.SUPPORT_REOPEN_DAYS}))
@@ -274,7 +304,18 @@ def close(ticket, resolution, by, tell_customer=True):
 def reopen(ticket, by):
     if ticket.status != Ticket.CLOSED:
         raise Refused("The ticket is not closed.")
-    _set_status(ticket, Ticket.OPEN if ticket.agent else Ticket.UNASSIGNED, _who(by), "Opened again")
+    _set_status(ticket, Ticket.OPEN if ticket.agent else Ticket.UNASSIGNED, _who(by), "Opened again", actor=by)
+
+
+@transaction.atomic
+def set_type(ticket, ticket_type, by):
+    """Change what kind of ticket it is (Incident, Request, Feature Request ...)."""
+    if ticket.ticket_type_id == (ticket_type.pk if ticket_type else None):
+        return
+    old = ticket.ticket_type.name if ticket.ticket_type else "none"
+    ticket.ticket_type = ticket_type
+    ticket.save(update_fields=["ticket_type", "updated"])
+    _event(ticket, TicketEvent.NOTE, _who(by), f"Type: {old} → {ticket_type.name if ticket_type else 'none'}")
 
 
 def duration(seconds: int) -> str:

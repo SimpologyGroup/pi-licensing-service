@@ -3,7 +3,7 @@ from django.conf import settings
 
 from licensing.models import Product
 
-from .models import Agent, HoldReason
+from .models import Agent, HoldReason, TicketType
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -32,7 +32,20 @@ def product_choices():
         ("other", "Something else")]
 
 
+class TypeChoice(forms.ModelChoiceField):
+    """Ticket types as radio buttons, each with its short description."""
+
+    widget = forms.RadioSelect
+
+    def __init__(self, **kwargs):
+        super().__init__(queryset=TicketType.objects.filter(active=True), empty_label=None, **kwargs)
+
+    def label_from_instance(self, obj):
+        return f"{obj.name} – {obj.description}" if obj.description else obj.name
+
+
 class RequestForm(forms.Form):
+    ticket_type = TypeChoice(label="What kind of request is it?")
     name = forms.CharField(label="Your name", max_length=200)
     email = forms.EmailField(label="Email", help_text="We reply to this address.")
     company = forms.CharField(label="Company", max_length=200, required=False)
@@ -85,8 +98,15 @@ class AssignForm(forms.Form):
                                    empty_label="Nobody (unassigned)")
 
 
+class TicketTypeForm(forms.Form):
+    ticket_type = forms.ModelChoiceField(queryset=TicketType.objects.filter(active=True), required=False,
+                                         label="Type", empty_label="Not set")
+
+
 class DeskTicketForm(forms.Form):
     email = forms.EmailField(label="Customer's email")
+    ticket_type = forms.ModelChoiceField(queryset=TicketType.objects.filter(active=True), label="Type",
+                                         empty_label="Choose…")
     name = forms.CharField(label="Name", max_length=200, required=False)
     company = forms.CharField(label="Company", max_length=200, required=False)
     product = forms.ChoiceField(label="App", choices=(), required=False)

@@ -3,7 +3,7 @@
 {% block content %}
 <p><a href="{% url 'desk' %}">← Tickets</a></p>
 <h1>{{ ticket.ref }} · {{ ticket.subject }}</h1>
-<p class="lead"><span class="pill {{ ticket.status }}">{{ ticket.get_status_display }}</span>
+<p class="lead"><span class="pill {{ ticket.status }}">{{ ticket.get_status_display }}</span> · {{ ticket.ticket_type.name|default:"Type not set" }}
 {% if ticket.hold_reason %} {{ ticket.hold_reason }}{% if ticket.hold_note %}: {{ ticket.hold_note }}{% endif %}{% endif %}
 · {{ ticket.agent.name|default:"Nobody has it yet" }}</p>
 <div class="grid">
@@ -43,6 +43,7 @@
 {% else %}
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn ghost" type="submit">Open Again</button></form>
 {% endif %}
+<form method="post" style="display:flex;gap:8px;align-items:center;margin:8px 0">{% csrf_token %}<input type="hidden" name="action" value="type"><label for="{{ kind.ticket_type.id_for_label }}" style="margin:0">Type</label>{{ kind.ticket_type }}<button class="btn small" type="submit">Save</button></form>
 <details><summary>Assign</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="assign">
 {% include "support/_field.html" with field=assign.agent %}<button class="btn small" type="submit">Assign</button></form></details>

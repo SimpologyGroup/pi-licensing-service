@@ -5,9 +5,9 @@
 <p class="lead">For {{ email }} · <a href="{% url 'support_signout' %}">Sign Out</a></p>
 {% if tickets %}
 <table class="tbl">
-<thead><tr><th>Reference</th><th>Subject</th><th>App</th><th>Opened</th><th>Status</th></tr></thead>
+<thead><tr><th>Reference</th><th>Type</th><th>Subject</th><th>App</th><th>Opened</th><th>Status</th></tr></thead>
 <tbody>{% for t in tickets %}
-<tr><td><a href="{% url 'support_my_ticket' t.number %}">{{ t.ref }}</a></td><td><a href="{% url 'support_my_ticket' t.number %}">{{ t.subject }}</a></td>
+<tr><td><a href="{% url 'support_my_ticket' t.number %}">{{ t.ref }}</a></td><td>{{ t.ticket_type.name|default:"–" }}</td><td><a href="{% url 'support_my_ticket' t.number %}">{{ t.subject }}</a></td>
 <td>{{ t.product.name|default:"–" }}</td><td>{{ t.created|date:"j M Y" }}</td>
 <td><span class="pill {% if t.status == 'closed' %}closed{% else %}open{% endif %}">{% if t.status == 'closed' %}Closed{% else %}Open{% endif %}</span></td></tr>
 {% endfor %}</tbody></table>

@@ -1,6 +1,7 @@
 {% autoescape off %}{{ what }}: {{ ticket.ref }} {{ ticket.subject }}
 
 From: {{ ticket.name|default:ticket.email }} <{{ ticket.email }}>{% if ticket.company %}, {{ ticket.company }}{% endif %}
+Type: {{ ticket.ticket_type.name|default:"–" }}
 App: {{ ticket.product.name|default:"–" }}{% if ticket.account_ref %} · account {{ ticket.account_ref }}{% endif %}{% if ticket.org_id %} · {{ ticket.org_id }}{% endif %}
 Status: {{ ticket.get_status_display }}{% if ticket.agent %} · {{ ticket.agent.name }}{% endif %}
 
