@@ -8,6 +8,9 @@ Owner: Johann Kruger (Simpology). Design: https://claude.ai/artifact/VJAm4jcwHu1
 - Django 5.2, PostgreSQL 16, waitress + whitenoise, same conventions as the two apps (`.env`, `start.sh`).
   No django-tenants: this service has one shared database `pi_licensing`.
 - Port **8002** (Cash Flow 8000, Safety Compliance 8001).
+- Ubuntu server (office): `/opt/pi-licensing-service`, runs as `piapps`, systemd `pi-licensing` and
+  `pi-licensing-mail`. Update with `./scripts/ubuntu/update.sh` (backup to `backups/`, keeps 30; pull, packages,
+  migrate, restart both, check). It never touches `keys/`.
 - Python 3.11+: always `.venv/bin/python manage.py ...`; `./start.sh --install` makes the venv (on macOS in
   `.venv.nosync`, so iCloud leaves it alone). Tests: `manage.py test licensing support` and the package tests
   (`cd package && python -m unittest discover -s tests`); all must pass before a commit.
